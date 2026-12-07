@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "cursor": { "landmark": 8, "active_region": [0.1, 0.1, 0.9, 0.9], "smoothing": { "min_cutoff": 1.0, "beta": 0.02 } },
+  "gestures": {
+    "pinch_index":  { "action": "mouse.left",  "down_below": 0.04, "up_above": 0.06 },
+    "pinch_middle": { "action": "mouse.right", "down_below": 0.04, "up_above": 0.06 },
+    "open_palm":    { "action": "pause" },
+    "fist":         { "action": "scroll" },
+    "swipe_left":   { "action": "keys", "keys": ["ctrl", "win", "left"] },
+    "swipe_right":  { "action": "keys", "keys": ["ctrl", "win", "right"] }
+  },
+  "launch": {}
+}
