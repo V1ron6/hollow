@@ -1,13 +1,15 @@
 {
+  "_note": "Reference for the values currently compiled in (src/gesture/*.h). Loaded from disk in stage 3.",
   "version": 1,
-  "cursor": { "landmark": 8, "active_region": [0.1, 0.1, 0.9, 0.9], "smoothing": { "min_cutoff": 1.0, "beta": 0.02 } },
+  "cursor": { "landmark": 5, "active_region": [0.1, 0.1, 0.9, 0.9], "smoothing": { "min_cutoff": 1.0, "beta": 0.02 } },
   "gestures": {
-    "pinch_index":  { "action": "mouse.left",  "down_below": 0.04, "up_above": 0.06 },
-    "pinch_middle": { "action": "mouse.right", "down_below": 0.04, "up_above": 0.06 },
-    "open_palm":    { "action": "pause" },
-    "fist":         { "action": "scroll" },
+    "pinch_index":  { "action": "mouse.left",  "down_below": 0.28, "up_above": 0.42, "unit": "palm lengths", "frames": 2 },
+    "pinch_middle": { "action": "mouse.right", "down_below": 0.28, "up_above": 0.42, "unit": "palm lengths", "frames": 2 },
+    "fist":         { "action": "clutch", "max_tip_to_knuckle": 1.25, "frames": 3 },
+    "two_fingers":  { "action": "scroll" },
     "swipe_left":   { "action": "keys", "keys": ["ctrl", "win", "left"] },
     "swipe_right":  { "action": "keys", "keys": ["ctrl", "win", "right"] }
   },
+  "safety": { "release_after_hand_lost_sec": 0.25, "start_paused": true },
   "launch": {}
 }
