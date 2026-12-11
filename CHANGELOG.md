@@ -4,6 +4,23 @@ Format: newest first. Versions follow stages until 1.0.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+### Added
+- Stage 3: `gesture/engine.h` - debounced pose recognition (fist, two, three, horns), scroll, swipe detection with cooldown
+- Scroll: hold two fingers up and move the hand up/down (wheel units per palm length, invert and deadzone configurable)
+- Swipes: three fingers (desktops left/right, Task View up, show desktop down) and horns (Alt+Tab / Alt+Shift+Tab)
+- Config: `settings/` loads and validates `config/gestures.json` (v2), reports precise errors, warns on unknown keys; **F7** hot-reloads, a bad edit keeps the old settings
+- `input/keyboard` (SendInput key chords) and `input/keymap.h` (key names -> virtual keys)
+- Vendored nlohmann/json 3.11.3 (MIT) in `third_party/`
+- Tests: `test_engine` (poses, scroll, swipes, cooldown), `test_settings` (parsing, validation, shipped config matches defaults); mutation-checked that they fail when the logic is broken
+
+### Changed
+- The fist clutch is now part of the engine (any held pose freezes the cursor and blocks new clicks)
+- Only definite poses count: a finger between curled and extended makes the frame "no pose"
+- CMake: `hollow_logic` library shared by the app and all tests; tests are `test_*` executables
+- `config/gestures.json` is now the real config (v2), loaded at startup
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

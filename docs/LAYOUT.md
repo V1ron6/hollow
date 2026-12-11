@@ -27,14 +27,25 @@ hollow/
 │   ├── gesture/
 │   │   ├── one_euro.h            One-Euro smoothing filter
 │   │   ├── cursor_mapper.h       Landmark -> smoothed screen pixel (no OS deps)
-│   │   ├── hand_features.h       Pinch ratio, fist detection
-│   │   └── pinch.h               Debounce + ClickController (left/right/clutch/safety)
+│   │   ├── hand_features.h       Pinch ratio, finger mask, palm center
+│   │   ├── poses.h               Pose enum, names, finger-mask mapping
+│   │   ├── pinch.h               Debounce + ClickController (left/right/safety)
+│   │   └── engine.h              Pose debounce, scroll, swipe detection (no OS deps)
+│   ├── settings/
+│   │   ├── settings.h            Config structs, defaults
+│   │   └── settings.cpp          JSON parse + validation (config v2)
 │   └── input/
+│       ├── keymap.h              Key names -> virtual keys (no OS deps)
+│       ├── keyboard.h / .cpp     Win32 SendInput key chords
 │       ├── mouse.h / mouse.cpp   Win32 SendInput mouse
 │       └── system.h / system.cpp Screen size, global key state
 ├── tests/
 │   ├── test_cursor.cpp           Mapping + smoothing tests (any OS)
-│   └── test_gesture.cpp          Pinch/click/clutch/safety tests (any OS)
+│   ├── test_gesture.cpp          Pinch/click/safety tests (any OS)
+│   ├── test_engine.cpp           Poses, scroll, swipes, cooldown (any OS)
+│   └── test_settings.cpp         Config parsing + validation (any OS)
+├── third_party/
+│   └── nlohmann/                 json.hpp 3.11.3 + MIT license
 ├── CHANGELOG.md
 ├── CMakeLists.txt
 ├── PROGRESS.md
@@ -44,13 +55,13 @@ hollow/
 ## Data flow
 
 ```
-Camera -> HandTracker -> [21 landmarks] -> gesture layer (CursorMapper now; pinch/poses next)
+Camera -> HandTracker -> [21 landmarks] -> CursorMapper / ClickController / GestureEngine
+                                                 |        (settings from config/gestures.json)
+                                                 v
+                                  cursor, click events, scroll, swipe bindings
                                                  |
                                                  v
-                                        action (config/gestures.json, stage 3)
-                                                 |
-                                                 v
-                                      input/mouse, keyboard, ShellExecute
+                                  input/mouse, input/keyboard (stage 4: ShellExecute)
 ```
 
 ## Module rules

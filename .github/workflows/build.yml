@@ -51,7 +51,7 @@ jobs:
         run: |
           # exe, DLLs, models/ and config/ are already in build/Release (post-build step)
           New-Item -ItemType Directory -Force dist/hollow | Out-Null
-          Copy-Item build/Release/* dist/hollow -Recurse -Exclude "hollow_tests*"
+          Copy-Item build/Release/* dist/hollow -Recurse -Exclude "test_*"
           Copy-Item assets, README.md -Destination dist/hollow -Recurse
           Compress-Archive -Path dist/hollow -DestinationPath hollow-windows-x64.zip
 

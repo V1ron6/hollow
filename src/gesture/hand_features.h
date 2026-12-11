@@ -35,4 +35,33 @@ inline bool isFist(const Hand& h, double aspect, double maxTipToKnuckle = 1.25) 
     return true;
 }
 
+struct FingerThresholds {
+    double extendedMin = 1.5;  // tip/knuckle distance from wrist at or above this = extended
+    double curledMax = 1.25;   // at or below this = curled; in between is ambiguous
+};
+
+// Bitmask of extended fingers (bit0 index .. bit3 pinky), or -1 if any finger is ambiguous.
+// Rejecting the in-between zone keeps a relaxed hand (which is mid-curl) from triggering poses.
+inline int fingerMask(const Hand& h, double aspect, FingerThresholds t = {}) {
+    static constexpr int mcp[] = {lm::IndexMcp, lm::MiddleMcp, lm::RingMcp, lm::PinkyMcp};
+    static constexpr int tip[] = {lm::IndexTip, lm::MiddleTip, lm::RingTip, lm::PinkyTip};
+    int mask = 0;
+    for (int i = 0; i < 4; ++i) {
+        const double m = dist(h[lm::Wrist], h[mcp[i]], aspect);
+        if (m < 1e-6) return -1;
+        const double r = dist(h[lm::Wrist], h[tip[i]], aspect) / m;
+        if (r >= t.extendedMin) mask |= 1 << i;
+        else if (r > t.curledMax) return -1;
+    }
+    return mask;
+}
+
+// Mean of wrist and the four knuckles: a stable "hand position" that ignores finger motion.
+inline Landmark palmCenter(const Hand& h) {
+    static constexpr int ids[] = {lm::Wrist, lm::IndexMcp, lm::MiddleMcp, lm::RingMcp, lm::PinkyMcp};
+    float x = 0, y = 0;
+    for (int i : ids) { x += h[i].x; y += h[i].y; }
+    return {x / 5.f, y / 5.f, 0.f};
+}
+
 }  // namespace hollow::gesture

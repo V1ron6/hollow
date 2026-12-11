@@ -1,8 +1,10 @@
 # Progress
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
-## Current stage: 2 (Click/drag) code complete, awaiting first run on Windows
+## Current stage: 3 (Gesture engine) code complete, awaiting first run on Windows
+
+CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stage 3 CI result pending.
 
 ### Stage 0 - Spike
 - [x] Decide platform (Windows only) and language (C++)
@@ -27,10 +29,19 @@ Last updated: 2026-12-10
 - [ ] Tune thresholds on a real hand (pinch 0.28/0.42, fist 1.25)
 - [ ] Verify drag and drop of a file in Explorer
 
+### Stage 3 - Gesture engine
+- [x] Pose recognition from finger mask (two / three / horns / fist), debounced, ambiguity rejected
+- [x] Scroll (two fingers + vertical motion), swipe with distance/speed/dominance checks + cooldown
+- [x] JSON config v2 with validation, warnings, F7 reload that keeps old settings on error
+- [x] Key chord sender and key-name table
+- [x] Unit tests (engine, settings) - passing on Linux, mutation-checked
+- [ ] Tune pose thresholds, scroll gain and swipe speed on a real hand
+- [ ] Verify the shortcuts on Windows (virtual desktops, Task View, Alt+Tab)
+
 ## Verification status (honest)
 
-- Verified: unit tests (cursor + gesture) build and pass (Linux, g++); model input/output shapes via Python OpenCV.
-- NOT verified: the C++ tracker and app were never compiled or run here (no OpenCV C++ headers, no hand image, no Windows). The first CI run is the compile check; the first run on your PC is the accuracy check. Expect a small fix or two.
+- Verified: all unit tests (cursor, gesture, engine, settings) pass on Linux; the Windows app compiled in CI as of stage 2 (build #2). Model shapes checked via Python OpenCV.
+- NOT verified: anything on a real hand or webcam (accuracy, ms/frame, thresholds), the Win32 input paths at runtime, and the stage 3 Windows compile (main.cpp and keyboard.cpp are only built on Windows).
 
 ## Likely tuning once running
 
@@ -45,3 +56,4 @@ Last updated: 2026-12-10
 | 2026-12-07 | Added GitHub Actions build workflow |
 | 2026-12-09 | Stage 0 tracker (C++/OpenCV DNN) + Stage 1 cursor, tests, bundled models, CI tests job |
 | 2026-12-10 | Stage 2: pinch click/drag, right click, fist clutch, safety releases, gesture tests |
+| 2026-12-11 | Stage 3: pose engine, scroll, swipes, JSON config + F7 reload, key chords, tests |

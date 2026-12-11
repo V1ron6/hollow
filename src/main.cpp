@@ -1,4 +1,5 @@
-// Hollow - stages 0-2: webcam -> hand landmarks -> cursor, click, drag.
+// Hollow - hand-gesture control for Windows (stages 0-3).
+// webcam -> hand landmarks -> cursor / click / drag / scroll / swipe shortcuts.
 #include <opencv2/core/utility.hpp>
 #include <opencv2/highgui.hpp>
 #include <opencv2/imgproc.hpp>
@@ -7,24 +8,30 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 #include "capture/camera.h"
 #include "gesture/cursor_mapper.h"
+#include "gesture/engine.h"
 #include "gesture/hand_features.h"
 #include "gesture/pinch.h"
+#include "input/keyboard.h"
 #include "input/mouse.h"
 #include "input/system.h"
+#include "settings/settings.h"
 #include "vision/hand_tracker.h"
 
 namespace fs = std::filesystem;
 namespace g = hollow::gesture;
 using Clock = std::chrono::steady_clock;
 
-static fs::path findModelsDir(const char* argv0) {
-    const fs::path exeDir = fs::absolute(fs::path(argv0)).parent_path();
-    for (const fs::path& c : {exeDir / "models", fs::path("models"), exeDir / ".." / ".." / "models"})
-        if (fs::exists(c / "palm_detection_mediapipe_2023feb.onnx")) return c;
+static fs::path exeDirOf(const char* argv0) { return fs::absolute(fs::path(argv0)).parent_path(); }
+
+// Looks next to the exe, in the working dir, then two levels up (running from build/Release).
+static fs::path findFile(const fs::path& exeDir, const fs::path& rel) {
+    for (const fs::path& base : {exeDir, fs::path("."), exeDir / ".." / ".."})
+        if (fs::exists(base / rel)) return base / rel;
     return {};
 }
 
@@ -41,8 +48,24 @@ static void apply(const std::vector<g::ClickEvent>& events) {
     }
 }
 
+// Load config; on any problem keep `current` and say why. Returns true if `current` was replaced.
+static bool loadSettings(const fs::path& path, hollow::settings::Settings& current) {
+    if (path.empty()) { std::printf("config: gestures.json not found, using built-in defaults\n"); return false; }
+    hollow::settings::Settings s;
+    std::string err;
+    if (!hollow::settings::loadFile(path.string(), s, err)) {
+        std::printf("config: %s\n        keeping previous settings\n", err.c_str());
+        return false;
+    }
+    for (const auto& w : s.warnings) std::printf("config: %s\n", w.c_str());
+    std::printf("config: loaded %s (%zu swipe bindings)\n", path.string().c_str(), s.bindings.size());
+    current = std::move(s);
+    return true;
+}
+
 int main(int, char** argv) {
-    const fs::path models = findModelsDir(argv[0]);
+    const fs::path exeDir = exeDirOf(argv[0]);
+    const fs::path models = findFile(exeDir, "models/palm_detection_mediapipe_2023feb.onnx").parent_path();
     if (models.empty()) { std::fprintf(stderr, "models/ folder not found next to the exe\n"); return 1; }
 
     hollow::capture::Camera cam;
@@ -50,19 +73,27 @@ int main(int, char** argv) {
 
     hollow::vision::HandTracker tracker((models / "palm_detection_mediapipe_2023feb.onnx").string(),
                                         (models / "handpose_estimation_mediapipe_2023feb.onnx").string());
-    g::CursorMapper cursor;
-    g::ClickController clicks;
-    g::Debounce clutchDebounce(3, 3);
+
+    const fs::path configPath = findFile(exeDir, "config/gestures.json");
+    hollow::settings::Settings settings = hollow::settings::defaults();
+    loadSettings(configPath, settings);
+
+    g::CursorMapper cursor(settings.cursor);
+    g::ClickController clicks(settings.click);
+    g::GestureEngine engine(settings);
     const auto& cc = cursor.config();
     const auto screen = hollow::input::screenSize();
 
     std::printf("Hollow\n"
-                "  F8  toggle control (starts PAUSED)     F9 / Esc  quit\n"
-                "  Pinch thumb+index = left click / drag   Pinch thumb+middle = right click\n"
-                "  Fist = clutch (cursor frozen, like lifting a mouse)\n");
+                "  F8 toggle control (starts PAUSED)   F7 reload config   F9 / Esc quit\n"
+                "  Pinch thumb+index = left click/drag   thumb+middle = right click\n"
+                "  Fist = clutch (cursor frozen)   Two fingers up + move hand up/down = scroll\n"
+                "  Three fingers or horns + fast swipe = shortcuts (see config/gestures.json)\n");
 
-    bool enabled = false, f8Held = false, wasClutch = false;
-    double lostFor = 0;
+    bool enabled = false, f8Held = false, f7Held = false;
+    bool wasModal = false;
+    double lostFor = 0, flashFor = 0;
+    std::string flash;
     cv::Mat frame;
     auto last = Clock::now();
 
@@ -71,44 +102,64 @@ int main(int, char** argv) {
         double dt = std::chrono::duration<double>(now - last).count();
         last = now;
         dt = std::min(std::max(dt, 1e-3), 0.1);
+        flashFor = std::max(0.0, flashFor - dt);
 
         cv::flip(frame, frame, 1);  // mirror: moving your hand right moves the cursor right
         const double aspect = double(frame.cols) / frame.rows;
 
-        // Hotkeys (global).
+        // Global hotkeys.
         const bool f8 = hollow::input::isKeyDown(hollow::input::kKeyF8);
         if (f8 && !f8Held) {
             enabled = !enabled;
             apply(clicks.releaseAll());  // never leave a button held across a toggle
             cursor.reset();
-            clutchDebounce.reset();
+            engine.reset();
         }
         f8Held = f8;
+        const bool f7 = hollow::input::isKeyDown(hollow::input::kKeyF7);
+        if (f7 && !f7Held) {
+            apply(clicks.releaseAll());
+            if (loadSettings(configPath, settings)) {
+                cursor = g::CursorMapper(settings.cursor);
+                clicks = g::ClickController(settings.click);
+                engine = g::GestureEngine(settings);
+                flash = "config reloaded";
+            } else {
+                flash = "config NOT reloaded (see console)";
+            }
+            flashFor = 2.0;
+        }
+        f7Held = f7;
         if (hollow::input::isKeyDown(hollow::input::kKeyF9)) break;
 
         const auto hand = tracker.track(frame);
 
         double rIndex = 1e9, rMiddle = 1e9;
-        bool fist = false;
         if (hand) {
             lostFor = 0;
             rIndex = g::pinchRatio(*hand, hollow::lm::IndexTip, aspect);
             rMiddle = g::pinchRatio(*hand, hollow::lm::MiddleTip, aspect);
-            fist = g::isFist(*hand, aspect);
         } else {
             lostFor += dt;
             if (lostFor > 0.3) cursor.reset();  // re-acquire without a smoothing jump
         }
-        const bool clutch = clutchDebounce.update(fist);
-        if (wasClutch && !clutch) cursor.reset();  // no glide when the "mouse" is set back down
-        wasClutch = clutch;
+
+        const auto out = engine.update(hand ? &*hand : nullptr, aspect, dt);
+        if (wasModal && !out.modal) cursor.reset();  // no glide when the "mouse" is set back down
+        wasModal = out.modal;
 
         if (enabled) {
-            apply(clicks.update(hand.has_value(), rIndex, rMiddle, clutch, dt));
-            if (hand && !clutch) {
+            apply(clicks.update(hand.has_value(), rIndex, rMiddle, out.modal, dt));
+            if (hand && !out.modal) {
                 const auto& p = (*hand)[cc.landmark];
                 const auto [x, y] = cursor.map(p.x, p.y, dt, screen.w, screen.h);
                 hollow::input::moveAbs(x, y);
+            }
+            if (out.scroll != 0) hollow::input::scroll(out.scroll);
+            for (const auto& b : out.triggered) {
+                hollow::input::sendChord(b.keys);
+                flash = std::string("swipe ") + hollow::settings::directionName(b.dir) + " -> " + b.label;
+                flashFor = 1.5;
             }
         }
 
@@ -130,10 +181,11 @@ int main(int, char** argv) {
         cv::putText(frame, cv::format("%s | %.1f ms", enabled ? "CONTROL ON" : "PAUSED (F8)", total), {10, 24},
                     cv::FONT_HERSHEY_SIMPLEX, 0.55, enabled ? cv::Scalar(80, 255, 80) : cv::Scalar(80, 80, 255), 2);
         cv::putText(frame,
-                    cv::format("pinch idx %.2f mid %.2f  %s%s%s", rIndex > 100 ? 0.0 : rIndex, rMiddle > 100 ? 0.0 : rMiddle,
-                               clicks.leftDown() ? "[LEFT] " : "", clicks.rightDown() ? "[RIGHT] " : "",
-                               clutch ? "[CLUTCH]" : ""),
+                    cv::format("pinch idx %.2f mid %.2f  pose:%s %s%s", rIndex > 100 ? 0.0 : rIndex, rMiddle > 100 ? 0.0 : rMiddle,
+                               g::poseName(out.pose), clicks.leftDown() ? "[LEFT] " : "", clicks.rightDown() ? "[RIGHT]" : ""),
                     {10, 48}, cv::FONT_HERSHEY_SIMPLEX, 0.5, {230, 230, 230}, 1);
+        if (flashFor > 0)
+            cv::putText(frame, flash, {10, frame.rows - 14}, cv::FONT_HERSHEY_SIMPLEX, 0.6, {0, 220, 255}, 2);
 
         cv::imshow("hollow", frame);
         if (cv::waitKey(1) == 27) break;  // Esc
