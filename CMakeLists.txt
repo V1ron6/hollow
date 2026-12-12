@@ -11,7 +11,7 @@ target_include_directories(hollow_logic SYSTEM PUBLIC third_party)
 
 # Tests build and run on any OS.
 enable_testing()
-foreach(t cursor gesture engine settings roi)
+foreach(t cursor gesture engine settings roi desktop)
   add_executable(test_${t} tests/test_${t}.cpp)
   target_link_libraries(test_${t} PRIVATE hollow_logic)
   add_test(NAME ${t} COMMAND test_${t})
@@ -23,6 +23,7 @@ target_compile_definitions(test_settings PRIVATE HOLLOW_SOURCE_DIR="${CMAKE_SOUR
 
 # The app itself is Windows only.
 if(WIN32)
+  enable_language(RC)
   find_package(OpenCV REQUIRED COMPONENTS core imgproc videoio highgui dnn)
 
   add_executable(hollow
@@ -31,9 +32,12 @@ if(WIN32)
     src/input/mouse.cpp
     src/input/keyboard.cpp
     src/input/system.cpp
+    src/input/launch.cpp
+    src/ui/tray.cpp
+    src/app.rc
   )
   target_include_directories(hollow PRIVATE ${OpenCV_INCLUDE_DIRS})
-  target_link_libraries(hollow PRIVATE hollow_logic ${OpenCV_LIBS})
+  target_link_libraries(hollow PRIVATE hollow_logic ${OpenCV_LIBS} shell32 user32)
 
   # Ship models and config next to the exe.
   add_custom_command(TARGET hollow POST_BUILD

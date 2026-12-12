@@ -4,6 +4,29 @@ Format: newest first. Versions follow stages until 1.0.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12 (Stage 5: polish)
+
+### Added
+- Tray icon (right-click menu: control on/off, show preview, calibrate, reload config, quit; double-click toggles the preview). `--minimized` starts with the preview and console hidden, `--no-tray` disables the icon. Messages show as tray notifications when the preview is hidden
+- Calibration (F6 or tray menu): hold your index knuckle still at the top-left, then the bottom-right of the area you find comfortable; it becomes the active region. Saved per user in `%APPDATA%\Hollow\calibration.json`, overrides `cursor.active_region`, survives reinstalls; F6 again cancels
+- Multi-monitor: `cursor.monitor` = `"primary"` (default), a monitor number, or `"all"`. Cursor moves use the virtual desktop, so monitors left of / above the primary work. A missing monitor falls back to the primary
+- Per-monitor DPI awareness (cursor lands on the right pixel on scaled displays)
+- Installer (`installer/hollow.iss`, Inno Setup): per-user install without admin, Start menu entries, optional desktop shortcut and start-at-sign-in (tray only), keeps your edited `gestures.json` on upgrade
+- CI builds the installer and **publishes a release on every successful build**: a normal release for `v*` tags, a pre-release `v<version>-build.<run>` for pushes to main. Assets: portable zip and setup exe
+- Tests: monitor selection, virtual-desktop coordinates, calibration state machine, calibration file and monitor setting (any OS)
+
+## [0.4.0] - 2026-12-12 (Stage 4: apps)
+
+### Added
+- Launch apps by pose: hold `pinky`, `three_low` (middle+ring+pinky) or `ring_pinky` still for `dwell_sec` (default 1.0 s) to open an app, file, folder or URL via ShellExecute. Defaults: Notepad, Calculator, File Explorer
+- `launch` section in `config/gestures.json` (dwell, cooldown, apps list) with validation: no fist, no pose already used for scroll or swipes, no duplicates; F7 reloads it
+- On-screen hold-to-open progress bar; one launch per hold plus a cooldown (default 2 s); the cursor is frozen while a launch pose is held
+- App icon matching the logo: `assets/hollow.ico` (16-256 px) embedded in `hollow.exe` through `src/app.rc` (also Explorer/taskbar version info), and applied to the preview window
+- Engine tests for dwell, once-per-hold, cooldown, abort on release, hand loss, no apps; settings tests for the launch section (mutation-checked)
+
+### Changed
+- Pose enum has three new poses (pinky, three_low, ring_pinky); ring+pinky is no longer ignored as a natural hand
+
 ## [0.3.1] - 2026-12-12
 
 ### Changed

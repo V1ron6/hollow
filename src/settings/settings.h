@@ -42,6 +42,20 @@ struct Binding {
     std::string label;  // e.g. "ctrl+win+left"
 };
 
+// Hold a pose still for dwell seconds -> open an app or file.
+struct LaunchApp {
+    gesture::Pose pose;
+    std::string run;    // exe, document, folder or URL passed to ShellExecute
+    std::string args;   // optional command-line arguments
+    std::string label;  // shown on screen (defaults to run)
+};
+
+struct LaunchSettings {
+    double dwell = 1.0;     // seconds to hold the pose
+    double cooldown = 2.0;  // seconds before another launch is allowed
+    std::vector<LaunchApp> apps;
+};
+
 struct Settings {
     gesture::CursorConfig cursor;
     gesture::ClickConfig click;
@@ -49,8 +63,14 @@ struct Settings {
     ScrollSettings scroll;
     SwipeSettings swipe;
     std::vector<Binding> bindings;
+    LaunchSettings launch;
     std::vector<std::string> warnings;  // unknown keys etc. (non-fatal)
 };
+
+// Calibration is stored per user, separately from gestures.json, and overrides cursor.active_region.
+bool saveCalibration(const std::string& path, float x0, float y0, float x1, float y1, std::string& err);
+// Returns false if the file is missing (err stays empty) or invalid (err set); settings untouched then.
+bool loadCalibration(const std::string& path, Settings& s, std::string& err);
 
 // Built-in defaults (same as the shipped config/gestures.json).
 Settings defaults();

@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "core/hand.h"
@@ -16,6 +18,9 @@ struct EngineOutput {
     bool modal = false;      // a pose is held: freeze the cursor and block new clicks
     int scroll = 0;          // mouse wheel units to send this frame (120 = one notch)
     std::vector<settings::Binding> triggered;  // swipes completed this frame
+    double launchProgress = 0;                 // 0..1 while a launch pose is being held
+    std::string launchLabel;                   // what the held pose would open
+    std::optional<settings::LaunchApp> launch; // dwell completed this frame: open it
 };
 
 // Pose recognition (debounced) + scroll + swipe detection. No OS or OpenCV dependencies.
@@ -25,6 +30,7 @@ public:
         used_[int(Pose::Fist)] = true;  // the fist is always the clutch
         if (s_.scroll.enabled) used_[int(s_.scroll.pose)] = true;
         for (const auto& b : s_.bindings) used_[int(b.pose)] = true;
+        for (const auto& a : s_.launch.apps) used_[int(a.pose)] = true;
     }
 
     // hand == nullptr when no hand is visible. dt in seconds.
@@ -42,6 +48,23 @@ public:
         debounce(raw);
         out.pose = stable_;
         out.modal = stable_ != Pose::None;
+
+        // Launch: hold a launch pose for dwell seconds, once per hold.
+        launchCool_ = std::max(0.0, launchCool_ - dt);
+        const settings::LaunchApp* app = hand ? launchFor(stable_) : nullptr;
+        if (app) {
+            dwell_ += dt;
+            out.launchProgress = std::min(1.0, dwell_ / s_.launch.dwell);
+            out.launchLabel = app->label;
+            if (dwell_ >= s_.launch.dwell && !fired_ && launchCool_ <= 0) {
+                out.launch = *app;
+                fired_ = true;
+                launchCool_ = s_.launch.cooldown;
+            }
+            if (fired_) out.launchProgress = 1.0;
+        } else {
+            dwell_ = 0;
+        }
 
         if (!hand || stable_ == Pose::None) {
             hist_.clear();
@@ -100,6 +123,8 @@ public:
         stable_ = cand_ = Pose::None;
         candCount_ = 0;
         cooldown_ = scrollAccum_ = 0;
+        dwell_ = launchCool_ = 0;
+        fired_ = false;
         hist_.clear();
         havePrev_ = false;
     }
@@ -115,6 +140,12 @@ private:
         return false;
     }
 
+    const settings::LaunchApp* launchFor(Pose p) const {
+        for (const auto& a : s_.launch.apps)
+            if (a.pose == p) return &a;
+        return nullptr;
+    }
+
     void debounce(Pose raw) {
         if (raw == stable_) { cand_ = stable_; candCount_ = 0; return; }
         if (raw == cand_) ++candCount_;
@@ -125,6 +156,8 @@ private:
             hist_.clear();       // start motion tracking fresh in the new pose
             havePrev_ = false;
             scrollAccum_ = 0;
+            dwell_ = 0;
+            fired_ = false;
         }
     }
 
@@ -132,7 +165,8 @@ private:
     bool used_[kPoseCount] = {};
     Pose stable_ = Pose::None, cand_ = Pose::None;
     int candCount_ = 0;
-    double t_ = 0, cooldown_ = 0, prevY_ = 0, scrollAccum_ = 0;
+    double t_ = 0, cooldown_ = 0, prevY_ = 0, scrollAccum_ = 0, dwell_ = 0, launchCool_ = 0;
+    bool fired_ = false;
     bool havePrev_ = false;
     std::deque<Sample> hist_;
 };

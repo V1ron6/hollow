@@ -16,8 +16,8 @@ Hand-gesture control for Windows. Move the cursor, click, drag files, switch win
 | 1. Cursor | Hand drives the cursor (index knuckle), One-Euro smoothing | Cursor feels usable, no visible jitter | Code done, needs a run on your machine |
 | 2. Click/drag | Pinch = left down/up (hysteresis), second pinch = right click, clutch gesture to pause | Drag and drop files works | Code done, needs a run on your machine |
 | 3. Gesture engine | Pose state machine, JSON config mapping gestures to actions, scroll, swipe, Alt+Tab, virtual desktops | Gestures remappable without recompiling | Code done, needs a run on your machine |
-| 4. Apps | Pose to launch app / shortcut | Launch 3 apps by pose reliably | Not started |
-| 5. Polish | Tray app, calibration UI, DPI and multi-monitor, installer | Daily-drivable | Not started |
+| 4. Apps | Hold a pose to launch an app, app icon | Launch 3 apps by pose reliably | Code done, needs a run on your machine |
+| 5. Polish | Tray app, calibration, DPI and multi-monitor, installer | Daily-drivable | Code done, needs a run on your machine |
 
 ## Use
 
@@ -29,15 +29,22 @@ Hand-gesture control for Windows. Move the cursor, click, drag files, switch win
 6. **Two fingers up** (index + middle, others curled), then move your hand up or down = scroll.
 7. **Three fingers up** (index + middle + ring) then a quick swipe: left / right = previous / next virtual desktop, up = Task View, down = show desktop.
 8. **Horns** (index + pinky up) then swipe right = Alt+Tab, left = Alt+Shift+Tab.
-9. **F7** reloads `config/gestures.json` without restarting. **F9** or **Esc** quits. Buttons are always released on quit, on F8 off, and if the hand is lost for 0.25 s.
+9. **Open apps:** hold one pose still for 1 second and a bar fills: **pinky only** = Notepad, **middle + ring + pinky** = Calculator, **ring + pinky** = File Explorer. Drop your hand or change pose to cancel. One launch per hold.
+10. **F6** (or tray menu) calibrates: hold your index knuckle still at the top-left, then the bottom-right of the area where your hand is comfortable. It is saved and used from then on. F6 again cancels.
+11. **Tray icon:** right-click for the menu; double-click shows or hides the camera preview. Start with `hollow.exe --minimized` to live in the tray only.
+12. **F7** reloads `config/gestures.json` without restarting. **F9** or **Esc** quits. Buttons are always released on quit, on F8 off, and if the hand is lost for 0.25 s.
 
 Poses only count when every finger is clearly up or clearly curled, so a relaxed hand never triggers them, and the flat open hand is deliberately not a pose. While a pose is held the cursor freezes and no new clicks start.
 
 The preview shows the landmark skeleton, per-frame time (`track` = following the hand, `detect` = searching), the current pose and live pinch ratios. A hand partly outside the frame keeps being tracked.
 
+## Install
+
+Download from the [Releases](../../releases) page: `hollow-setup-<version>.exe` (installs for your user, no admin needed, optional start at sign-in) or the portable `hollow-windows-x64.zip`. Every successful build on `main` publishes a pre-release; version tags (`v0.5.0`) publish normal releases.
+
 ## Configure
 
-Everything above lives in [`config/gestures.json`](config/gestures.json): pinch thresholds, pose sensitivity, scroll speed/direction, swipe speed/distance/cooldown, and the pose + direction -> key chord bindings (for example `{ "pose": "three", "swipe": "up", "keys": ["win", "tab"] }`). Edit it, press **F7**. Mistakes are reported in the console and the previous settings stay active.
+Everything above lives in [`config/gestures.json`](config/gestures.json): pinch thresholds, pose sensitivity, scroll speed/direction, swipe speed/distance/cooldown, which monitor the cursor covers (`cursor.monitor`), and the pose + direction -> key chord bindings (for example `{ "pose": "three", "swipe": "up", "keys": ["win", "tab"] }`). The `launch` section sets the dwell time and which program, file, folder or URL each launch pose opens. Edit it, press **F7**. Mistakes are reported in the console and the previous settings stay active.
 
 ## Docs
 

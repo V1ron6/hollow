@@ -38,6 +38,26 @@ CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stag
 - [ ] Tune pose thresholds, scroll gain and swipe speed on a real hand
 - [ ] Verify the shortcuts on Windows (virtual desktops, Task View, Alt+Tab)
 
+### Stage 4 - Apps
+- [x] Three launch poses (pinky, middle+ring+pinky, ring+pinky), dwell + cooldown + once per hold
+- [x] `launch` config section, validation, shipped defaults match built-in defaults (tested)
+- [x] ShellExecute launcher (target and args kept separate, UTF-8 safe)
+- [x] App icon from the logo, embedded in the exe and set on the preview window
+- [x] Unit tests - passing on Linux, mutation-checked
+- [ ] CI: confirm the Windows build compiles `launch.cpp`, `system.cpp` and `app.rc` (not compiled locally)
+- [ ] Verify on a real hand that the three poses are easy to hold and not triggered by accident; tune `dwell_sec`
+- [ ] Check the icon shows on the exe, taskbar and preview window
+
+### Stage 5 - Polish
+- [x] Per-monitor DPI awareness, multi-monitor cursor (virtual desktop, negative coordinates, fallback to primary)
+- [x] Calibration (two-corner, stillness-based) with per-user file in %APPDATA%
+- [x] Tray icon with menu, preview hide/show, `--minimized`, `--no-tray`
+- [x] Inno Setup installer + CI release on every successful build (tags = release, main = pre-release)
+- [x] Unit tests for geometry, calibration, calibration file, monitor setting
+- [ ] CI: confirm the Windows build compiles `tray.cpp`, new `system.cpp`/`mouse.cpp` code and the new `main.cpp` (not compiled locally)
+- [ ] CI: confirm the installer step and the release job work (needs the repo's Actions to have write permission for releases)
+- [ ] On a real PC: tray menu, F6 calibration feel, second monitor, 125%/150% scaling, start-at-sign-in
+
 ### Tracking robustness (v0.3.1, reported: hand lost near edges, fingers confused on rotation/overlap)
 - [x] ROI warp with black fill past the border, landmark-based tracking, tuned thresholds
 - [x] Evaluated old vs new on real webcam-style frames (see docs/TRACKING.md): +5 to +8 points at the edges, 56% -> 75% when sliding out of frame, ~2x faster; rotation unchanged
@@ -64,3 +84,5 @@ CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stag
 | 2026-12-10 | Stage 2: pinch click/drag, right click, fist clutch, safety releases, gesture tests |
 | 2026-12-11 | Stage 3: pose engine, scroll, swipes, JSON config + F7 reload, key chords, tests |
 | 2026-12-12 | Tracker v0.3.1: ROI warp past borders, frame-to-frame tracking, tuned thresholds, evaluation |
+| 2026-12-12 | Stage 4: pose-to-app launch, launch config, app icon from the logo |
+| 2026-12-12 | Stage 5: tray, calibration, multi-monitor + DPI, installer, release on every build |

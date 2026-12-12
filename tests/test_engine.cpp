@@ -1,6 +1,8 @@
 // Gesture engine tests: pose debounce, scroll, swipe, cooldown (any OS, synthetic hands).
 #include <cmath>
+#include <algorithm>
 #include <cstdio>
+#include <string>
 
 #include "gesture/engine.h"
 
@@ -58,7 +60,7 @@ static void testPoseDebounce() {
 
 static void testNaturalHandsAreNotPoses() {
     GestureEngine e;
-    for (int m : {OPEN, POINT, 0b0010, 0b1100}) {
+    for (int m : {OPEN, POINT, 0b0010, 0b0100, 0b0101}) {
         holdPose(e, m, 6);
         CHECK(!feed(e, makeHand(m)).modal);
     }
@@ -215,7 +217,73 @@ static void testPoseChangeMidMotionDoesNotCarryHistory() {
     CHECK(f.empty());
 }
 
+constexpr int PINKY = 0b1000, THREE_LOW = 0b1110;
+
+// Feed `seconds` of a still pose; returns the launches seen and the max progress.
+struct LaunchRun { int launches = 0; std::string label; double maxProgress = 0; };
+static LaunchRun hold(GestureEngine& e, int mask, double seconds, LaunchRun r = {}) {
+    for (double t = 0; t < seconds; t += DT) {
+        const auto o = feed(e, makeHand(mask));
+        if (o.launch) { ++r.launches; r.label = o.launch->label; }
+        r.maxProgress = std::max(r.maxProgress, o.launchProgress);
+    }
+    return r;
+}
+
+static void testLaunchAfterDwell() {
+    GestureEngine e;
+    auto r = hold(e, PINKY, 0.8);  // pose debounce (0.1 s) + 0.7 s: still short of the 1.0 s dwell
+    CHECK(r.launches == 0 && r.maxProgress > 0.5 && r.maxProgress < 1.0);
+    r = hold(e, PINKY, 0.6, r);
+    CHECK(r.launches == 1 && r.label == "Notepad");
+}
+
+static void testLaunchOncePerHoldAndCooldown() {
+    GestureEngine e;
+    auto r = hold(e, PINKY, 4.0);
+    CHECK(r.launches == 1);              // holding longer does not relaunch
+    hold(e, OPEN, 0.5);
+
+    GestureEngine e2;
+    r = hold(e2, PINKY, 1.3);            // fires at ~1.1 s
+    CHECK(r.launches == 1);
+    hold(e2, OPEN, 0.3);
+    r = hold(e2, PINKY, 1.2);            // dwell completes ~1.6 s after the first launch: inside the 2 s cooldown
+    CHECK(r.launches == 0);
+    r = hold(e2, PINKY, 1.0, r);         // cooldown over, still holding: it launches now
+    CHECK(r.launches == 1);
+}
+
+static void testLaunchAbortedByEarlyRelease() {
+    GestureEngine e;
+    auto r = hold(e, PINKY, 0.7);
+    hold(e, OPEN, 0.5);
+    r = hold(e, PINKY, 0.7);             // progress restarted, not accumulated
+    CHECK(r.launches == 0);
+}
+
+static void testLaunchFreezesCursorAndNeedsHand() {
+    GestureEngine e;
+    hold(e, PINKY, 0.3);
+    CHECK(feed(e, makeHand(PINKY)).modal);
+    for (int i = 0; i < 40; ++i) e.update(nullptr, ASPECT, DT);  // hand gone
+    CHECK(e.update(nullptr, ASPECT, DT).launchProgress == 0);
+}
+
+static void testLaunchDisabledPosesStayIdle() {
+    settings::Settings s = settings::defaults();
+    s.launch.apps.clear();
+    GestureEngine e(s);
+    auto r = hold(e, PINKY, 3.0);
+    CHECK(r.launches == 0 && r.maxProgress == 0);
+}
+
 int main() {
+    testLaunchAfterDwell();
+    testLaunchOncePerHoldAndCooldown();
+    testLaunchAbortedByEarlyRelease();
+    testLaunchFreezesCursorAndNeedsHand();
+    testLaunchDisabledPosesStayIdle();
     testPoseDebounce();
     testNaturalHandsAreNotPoses();
     testUnusedPoseIsIgnored();

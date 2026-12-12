@@ -6,9 +6,10 @@ hollow/
 │   └── workflows/
 │       └── build.yml             CI: Linux tests, Windows build + tests, tag release
 ├── assets/
-│   └── logo.svg                  Project logo
+│   ├── logo.svg                  Project logo
+│   └── hollow.ico                App icon (from logo.svg, 16-256 px)
 ├── config/
-│   └── gestures.json             Gesture -> action mapping (stage 3 consumes it)
+│   └── gestures.json             Gesture -> action mapping (swipes, launch apps)
 ├── docs/
 │   ├── LAYOUT.md                 This file
 │   └── TRACKING.md               Tracker method, evaluation, limits
@@ -18,7 +19,12 @@ hollow/
 │   └── handpose_estimation_mediapipe_2023feb.onnx
 ├── src/
 │   ├── main.cpp                  Entry point, main loop, overlay, hotkeys
+│   ├── ui/
+│   │   ├── tray.h            Tray icon + menu interface
+│   │   └── tray.cpp          Win32 notification-area icon
+│   ├── app.rc                    Windows resources: icon + version info
 │   ├── core/
+│   │   ├── desktop.h             Monitor selection, virtual-desktop coordinates (no deps)
 │   │   └── hand.h                Hand/Landmark types and landmark indices (no deps)
 │   ├── capture/
 │   │   └── camera.h              Webcam capture (OpenCV, DirectShow)
@@ -27,6 +33,7 @@ hollow/
 │   │   ├── hand_tracker.h        Palm detect + landmarks + frame-to-frame tracking
 │   │   └── hand_tracker.cpp      Palm decode (opencv_zoo-derived), ROI warp, landmark model
 │   ├── gesture/
+│   │   ├── calibration.h         Two-corner calibration state machine (no deps)
 │   │   ├── one_euro.h            One-Euro smoothing filter
 │   │   ├── cursor_mapper.h       Landmark -> smoothed screen pixel (no OS deps)
 │   │   ├── hand_features.h       Pinch ratio, finger mask, palm center
@@ -40,10 +47,14 @@ hollow/
 │       ├── keymap.h              Key names -> virtual keys (no OS deps)
 │       ├── keyboard.h / .cpp     Win32 SendInput key chords
 │       ├── mouse.h / mouse.cpp   Win32 SendInput mouse
-│       └── system.h / system.cpp Screen size, global key state
+│       ├── launch.h / launch.cpp ShellExecute app launcher
+│       └── system.h / system.cpp Screen size, global key state, window icon
+├── installer/
+│   └── hollow.iss                Inno Setup script (CI builds the installer)
 ├── tests/
 │   ├── test_cursor.cpp           Mapping + smoothing tests (any OS)
 │   ├── test_gesture.cpp          Pinch/click/safety tests (any OS)
+│   ├── test_desktop.cpp          Monitors, coordinates, calibration (any OS)
 │   ├── test_roi.cpp              ROI geometry (any OS)
 │   ├── test_engine.cpp           Poses, scroll, swipes, cooldown (any OS)
 │   └── test_settings.cpp         Config parsing + validation (any OS)
@@ -64,7 +75,7 @@ Camera -> HandTracker -> [21 landmarks] -> CursorMapper / ClickController / Gest
                                   cursor, click events, scroll, swipe bindings
                                                  |
                                                  v
-                                  input/mouse, input/keyboard (stage 4: ShellExecute)
+                                  input/mouse, input/keyboard, input/launch
 ```
 
 ## Module rules

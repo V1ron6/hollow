@@ -4,7 +4,7 @@ namespace hollow::input {
 
 enum class Button { Left, Right, Middle };
 
-// Absolute move in screen pixels (primary monitor; multi-monitor in stage 5).
+// Absolute move in virtual-desktop pixels (works on any monitor).
 void moveAbs(int x, int y);
 void buttonDown(Button b);
 void buttonUp(Button b);

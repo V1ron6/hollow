@@ -13,6 +13,8 @@ struct CursorConfig {
     // Active region of the camera frame (normalized) mapped to the whole screen.
     // Reaching the screen edges then needs only a comfortable hand movement.
     float x0 = 0.10f, y0 = 0.10f, x1 = 0.90f, y1 = 0.90f;
+    // Which screen the cursor covers: 1 = primary, 2.. = other monitors, -1 = all monitors together.
+    int monitor = 1;
     double minCutoff = 1.0;  // Hz, jitter suppression at rest
     double beta = 0.02;      // speed coefficient, lag reduction when moving (screen px/s)
 };

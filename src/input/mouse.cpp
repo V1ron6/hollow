@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include "core/desktop.h"
+
 namespace hollow::input {
 
 static void send(DWORD flags, DWORD data = 0, LONG dx = 0, LONG dy = 0) {
@@ -15,11 +17,11 @@ static void send(DWORD flags, DWORD data = 0, LONG dx = 0, LONG dy = 0) {
 }
 
 void moveAbs(int x, int y) {
-    const int w = GetSystemMetrics(SM_CXSCREEN);
-    const int h = GetSystemMetrics(SM_CYSCREEN);
-    const LONG nx = static_cast<LONG>(x * 65535LL / (w - 1));
-    const LONG ny = static_cast<LONG>(y * 65535LL / (h - 1));
-    send(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, 0, nx, ny);
+    // Coordinates are virtual-desktop pixels (can be negative with a monitor left of / above the primary).
+    const int vx = GetSystemMetrics(SM_XVIRTUALSCREEN), vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    const int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN), vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    send(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, 0,
+         static_cast<LONG>(absoluteCoord(x, vx, vw)), static_cast<LONG>(absoluteCoord(y, vy, vh)));
 }
 
 void buttonDown(Button b) {

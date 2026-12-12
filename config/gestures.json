@@ -6,6 +6,8 @@
     "_landmark": "5 = index knuckle (clicks do not move it), 8 = index fingertip",
     "landmark": 5,
     "active_region": [0.1, 0.1, 0.9, 0.9],
+    "_monitor": "1 or \"primary\" = main screen, 2.. = other screens, \"all\" = all screens as one big desktop. F6 (or the tray menu) calibrates active_region and overrides it.",
+    "monitor": "primary",
     "min_cutoff": 1.0,
     "beta": 0.02
   },
@@ -51,6 +53,17 @@
     { "pose": "horns", "swipe": "left",  "keys": ["alt", "shift", "tab"] },
     { "pose": "horns", "swipe": "right", "keys": ["alt", "tab"] }
   ],
+
+  "_launch": "Hold a pose still for dwell_sec to open an app (cursor is frozen meanwhile). Poses: pinky, three_low (middle+ring+pinky), ring_pinky, or any pose not used for scroll or swipes. 'run' can be an exe, a file, a folder or a URL; 'args' is optional.",
+  "launch": {
+    "dwell_sec": 1.0,
+    "cooldown_sec": 2.0,
+    "apps": [
+      { "pose": "pinky",      "run": "notepad.exe",  "label": "Notepad" },
+      { "pose": "three_low",  "run": "calc.exe",     "label": "Calculator" },
+      { "pose": "ring_pinky", "run": "explorer.exe", "label": "File Explorer" }
+    ]
+  },
 
   "safety": { "_note": "informational: starts paused, buttons release after the hand is lost for click.lost_release_sec" }
 }

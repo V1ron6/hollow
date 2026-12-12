@@ -1,5 +1,7 @@
 // Config parsing + validation tests (any OS).
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "settings/settings.h"
@@ -61,6 +63,9 @@ static void testShippedConfigParsesAndMatchesDefaults() {
     CHECK(s.click.downBelow == d.click.downBelow && s.click.upAbove == d.click.upAbove);
     CHECK(s.scroll.gain == d.scroll.gain && s.swipe.cooldown == d.swipe.cooldown);
     CHECK(s.cursor.x0 == d.cursor.x0 && s.cursor.y1 == d.cursor.y1);
+    CHECK(s.launch.apps.size() == d.launch.apps.size() && s.launch.dwell == d.launch.dwell);
+    for (size_t i = 0; i < d.launch.apps.size() && i < s.launch.apps.size(); ++i)
+        CHECK(s.launch.apps[i].pose == d.launch.apps[i].pose && s.launch.apps[i].run == d.launch.apps[i].run);
 }
 
 static void testOverrides() {
@@ -74,6 +79,66 @@ static void testOverrides() {
     CHECK(s.click.downBelow == 0.2 && s.click.upAbove == 0.5 && s.click.downFrames == 3 && s.click.upFrames == 3);
     CHECK(s.scroll.pose == gesture::Pose::Horns && s.scroll.invert && s.scroll.gain == 300);
     CHECK(s.bindings.size() == 1 && s.bindings[0].label == "ctrl+shift+t" && s.bindings[0].keys.size() == 3);
+}
+
+static void testLaunchConfig() {
+    settings::Settings s;
+    std::string err;
+    CHECK(settings::parse(R"({"launch": {"dwell_sec": 0.5, "cooldown_sec": 3,
+        "apps": [ {"pose": "pinky", "run": "C:\\Tools\\a b.exe", "args": "--x \"y\"", "label": "Tool"},
+                  {"pose": "ring_pinky", "run": "https://example.com"} ]}})", s, err));
+    CHECK(s.launch.dwell == 0.5 && s.launch.cooldown == 3 && s.launch.apps.size() == 2);
+    CHECK(s.launch.apps[0].run == "C:\\Tools\\a b.exe" && s.launch.apps[0].args == "--x \"y\"" && s.launch.apps[0].label == "Tool");
+    CHECK(s.launch.apps[1].label == "https://example.com");  // label defaults to run
+    CHECK(settings::defaults().launch.apps.size() == 3);
+    // without a launch section the defaults stay
+    CHECK(settings::parse("{}", s, err) && s.launch.apps.size() == 3);
+}
+
+static void testLaunchErrors() {
+    expectError(R"({"launch": {"dwell_sec": 0.01}})", "out of range");
+    expectError(R"({"launch": {"apps": {}}})", "expected an array");
+    expectError(R"({"launch": {"apps": [{"pose": "pinky"}]}})", "needs");
+    expectError(R"({"launch": {"apps": [{"pose": "pinky", "run": ""}]}})", ".run");
+    expectError(R"({"launch": {"apps": [{"pose": "fist", "run": "a"}]}})", "reserved for the clutch");
+    expectError(R"({"launch": {"apps": [{"pose": "pinky", "run": "a"}, {"pose": "pinky", "run": "b"}]}})", "already launches");
+    expectError(R"({"launch": {"apps": [{"pose": "two", "run": "a"}]}})", "used for scrolling");
+    expectError(R"({"launch": {"apps": [{"pose": "three", "run": "a"}]}})", "swipe bindings");
+}
+
+static void testMonitorSetting() {
+    settings::Settings s;
+    std::string err;
+    CHECK(settings::defaults().cursor.monitor == 1);
+    CHECK(settings::parse(R"({"cursor": {"monitor": "all"}})", s, err) && s.cursor.monitor == -1);
+    CHECK(settings::parse(R"({"cursor": {"monitor": 2}})", s, err) && s.cursor.monitor == 2);
+    CHECK(settings::parse(R"({"cursor": {"monitor": "primary"}})", s, err) && s.cursor.monitor == 1);
+    expectError(R"({"cursor": {"monitor": 0}})", "cursor.monitor");
+    expectError(R"({"cursor": {"monitor": "left"}})", "cursor.monitor");
+}
+
+static void testCalibrationFile() {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "hollow_test_calib" / "nested";
+    fs::remove_all(dir.parent_path());
+    const std::string path = (dir / "calibration.json").string();
+    settings::Settings s;
+    std::string err;
+    CHECK(!settings::loadCalibration(path, s, err) && err.empty());  // missing is not an error
+    CHECK(settings::saveCalibration(path, 0.2f, 0.25f, 0.8f, 0.75f, err));  // creates the folder
+    settings::Settings t;
+    CHECK(settings::loadCalibration(path, t, err));
+    CHECK(t.cursor.x0 == 0.2f && t.cursor.y0 == 0.25f && t.cursor.x1 == 0.8f && t.cursor.y1 == 0.75f);
+    CHECK(!settings::saveCalibration(path, 0.8f, 0.2f, 0.2f, 0.8f, err) && !err.empty());  // reversed
+    { std::ofstream(path) << R"({"active_region": [0.9, 0.1, 0.2, 0.8]})"; }
+    err.clear();
+    settings::Settings u;
+    CHECK(!settings::loadCalibration(path, u, err) && !err.empty());
+    CHECK(u.cursor.x0 == settings::defaults().cursor.x0);  // untouched on failure
+    { std::ofstream(path) << "{ not json"; }
+    err.clear();
+    CHECK(!settings::loadCalibration(path, u, err) && !err.empty());
+    fs::remove_all(dir.parent_path());
 }
 
 static void testUnknownKeysWarnButCommentsDoNot() {
@@ -123,6 +188,10 @@ int main() {
     testEmptyConfigGivesDefaults();
     testShippedConfigParsesAndMatchesDefaults();
     testOverrides();
+    testMonitorSetting();
+    testCalibrationFile();
+    testLaunchConfig();
+    testLaunchErrors();
     testUnknownKeysWarnButCommentsDoNot();
     testErrors();
     testFailureLeavesOutputUntouched();
