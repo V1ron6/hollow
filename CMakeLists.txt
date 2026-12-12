@@ -38,6 +38,7 @@ if(WIN32)
     src/app.rc
   )
   target_include_directories(hollow PRIVATE ${OpenCV_INCLUDE_DIRS})
+  target_compile_definitions(hollow PRIVATE NOMINMAX)  # windows.h must not define min/max macros
   target_link_libraries(hollow PRIVATE hollow_logic ${OpenCV_LIBS} shell32 user32 comctl32 comdlg32)
 
   # Ship models and config next to the exe.

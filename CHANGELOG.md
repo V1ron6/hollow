@@ -4,6 +4,11 @@ Format: newest first. Versions follow stages until 1.0.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-12
+
+### Fixed
+- Windows (MSVC) build: `small` is a macro in the Windows headers, so the icon variable in `setWindowIcon` is renamed; `std::min` / `std::max` in `core/desktop.h` are parenthesized and `NOMINMAX` is defined for the app. Found by running the CI build (fixed in the repo by Copilot, merged back here)
+
 ## [0.6.0] - 2026-12-12
 
 ### Added

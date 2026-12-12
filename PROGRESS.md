@@ -96,3 +96,4 @@ CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stag
 | 2026-12-12 | Stage 5: tray, calibration, multi-monitor + DPI, installer, release on every build |
 | 2026-12-12 | v0.5.1: media keys, repeat and run bindings, volume swipes |
 | 2026-12-12 | v0.6.0: settings window (F10 / tray), per-user config in %APPDATA% |
+| 2026-12-12 | v0.6.1: MSVC build fixes from the repo (small macro, min/max), NOMINMAX |
