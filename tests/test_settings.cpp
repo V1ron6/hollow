@@ -43,7 +43,7 @@ static void testEmptyConfigGivesDefaults() {
     settings::Settings s;
     std::string err;
     CHECK(settings::parse("{}", s, err));
-    CHECK(s.bindings.size() == 6);
+    CHECK(s.bindings.size() == 8);
     CHECK(s.click.downBelow == 0.28);
     CHECK(s.scroll.pose == gesture::Pose::Two);
     CHECK(s.cursor.landmark == 5);
@@ -79,6 +79,117 @@ static void testOverrides() {
     CHECK(s.click.downBelow == 0.2 && s.click.upAbove == 0.5 && s.click.downFrames == 3 && s.click.upFrames == 3);
     CHECK(s.scroll.pose == gesture::Pose::Horns && s.scroll.invert && s.scroll.gain == 300);
     CHECK(s.bindings.size() == 1 && s.bindings[0].label == "ctrl+shift+t" && s.bindings[0].keys.size() == 3);
+}
+
+static bool sameBindings(const settings::Settings& a, const settings::Settings& b) {
+    if (a.bindings.size() != b.bindings.size() || a.launch.apps.size() != b.launch.apps.size()) return false;
+    for (size_t i = 0; i < a.bindings.size(); ++i) {
+        const auto &x = a.bindings[i], &y = b.bindings[i];
+        if (x.pose != y.pose || x.dir != y.dir || x.label != y.label || x.repeat != y.repeat || x.run != y.run ||
+            x.args != y.args || x.keys.size() != y.keys.size())
+            return false;
+        for (size_t k = 0; k < x.keys.size(); ++k)
+            if (x.keys[k].vk != y.keys[k].vk || x.keys[k].extended != y.keys[k].extended) return false;
+    }
+    for (size_t i = 0; i < a.launch.apps.size(); ++i) {
+        const auto &x = a.launch.apps[i], &y = b.launch.apps[i];
+        if (x.pose != y.pose || x.run != y.run || x.args != y.args || x.label != y.label) return false;
+    }
+    return true;
+}
+
+static void testToJsonRoundTrip() {
+    // defaults
+    settings::Settings d = settings::defaults(), r;
+    std::string err;
+    CHECK(settings::parse(settings::toJson(d), r, err));
+    CHECK(sameBindings(d, r) && r.warnings.empty());
+    CHECK(r.click.downBelow == d.click.downBelow && r.poses.curledMax == d.poses.curledMax && r.swipe.cooldown == d.swipe.cooldown);
+    CHECK(r.cursor.monitor == 1 && r.launch.dwell == d.launch.dwell);
+    // everything changed, including run bindings, repeats, unusual monitor choices
+    settings::Settings s = d;
+    s.cursor.monitor = -1; s.cursor.landmark = 8; s.cursor.minCutoff = 2.5; s.cursor.beta = 0.1;
+    s.cursor.x0 = 0.2f; s.cursor.y0 = 0.15f; s.cursor.x1 = 0.85f; s.cursor.y1 = 0.9f;
+    s.click.downBelow = 0.2; s.click.upAbove = 0.5; s.click.downFrames = s.click.upFrames = 4; s.click.lostReleaseSec = 0.6;
+    s.poses.extendedMin = 1.7; s.poses.curledMax = 1.1; s.poses.frames = 5;
+    s.scroll.enabled = false; s.scroll.pose = gesture::Pose::Three; s.scroll.gain = 900; s.scroll.invert = true;
+    s.swipe.minDistance = 1.5; s.swipe.minSpeed = 4; s.swipe.cooldown = 1.1;
+    s.bindings.clear();
+    settings::Binding b1; b1.pose = gesture::Pose::Horns; b1.dir = settings::Direction::Up; b1.repeat = 7;
+    CHECK(settings::setChord(b1, " volume_up ", err));
+    settings::Binding b2; b2.pose = gesture::Pose::Horns; b2.dir = settings::Direction::Down;
+    CHECK(settings::setChord(b2, "ctrl+shift+t", err));
+    settings::Binding b3; b3.pose = gesture::Pose::Pinky; b3.dir = settings::Direction::Left; b3.run = "C:\\x y\\a.exe"; b3.args = "--q \"z\""; b3.label = b3.run;
+    s.bindings = {b1, b2, b3};
+    s.launch.dwell = 1.7; s.launch.cooldown = 4;
+    s.launch.apps = {{gesture::Pose::RingPinky, "https://example.com", "", "Site"}};
+    // Settings the GUI can produce for non-default monitors
+    s.cursor.monitor = 3;
+    CHECK(settings::validate(s, err));
+    settings::Settings t;
+    CHECK(settings::parse(settings::toJson(s), t, err));
+    CHECK(sameBindings(s, t) && t.warnings.empty());
+    CHECK(t.cursor.monitor == 3 && t.cursor.landmark == 8 && t.cursor.minCutoff == 2.5 && t.cursor.x0 == 0.2f && t.cursor.y1 == 0.9f);
+    CHECK(t.click.downBelow == 0.2 && t.click.upFrames == 4 && t.poses.frames == 5 && !t.scroll.enabled);
+    CHECK(t.scroll.pose == gesture::Pose::Three && t.scroll.gain == 900 && t.scroll.invert);
+    CHECK(t.launch.dwell == 1.7 && t.launch.cooldown == 4 && t.launch.apps[0].label == "Site");
+    s.cursor.monitor = -1;
+    CHECK(settings::parse(settings::toJson(s), t, err) && t.cursor.monitor == -1);
+}
+
+static void testSaveFile() {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "hollow_test_save" / "x";
+    fs::remove_all(dir.parent_path());
+    const std::string path = (dir / "gestures.json").string();
+    settings::Settings s = settings::defaults(), t;
+    s.scroll.gain = 777;
+    std::string err;
+    CHECK(settings::saveFile(path, s, err));
+    CHECK(settings::loadFile(path, t, err) && t.scroll.gain == 777 && sameBindings(s, t));
+    s.click.upAbove = s.click.downBelow;  // invalid: nothing may be written
+    fs::remove(path);
+    CHECK(!settings::saveFile(path, s, err) && !fs::exists(path));
+    fs::remove_all(dir.parent_path());
+}
+
+static void testValidateAndChord() {
+    settings::Settings s = settings::defaults();
+    std::string err;
+    CHECK(settings::validate(s, err));
+    s.click.upAbove = s.click.downBelow;  // invalid
+    CHECK(!settings::validate(s, err) && err.find("up_above") != std::string::npos);
+    s = settings::defaults();
+    s.launch.apps.push_back({gesture::Pose::Two, "a.exe", "", "a"});  // scroll pose
+    CHECK(!settings::validate(s, err) && err.find("scrolling") != std::string::npos);
+    settings::Binding b;
+    CHECK(!settings::setChord(b, "ctrl+", err) && err.find("empty") != std::string::npos);
+    CHECK(!settings::setChord(b, "ctrl+banana", err) && err.find("banana") != std::string::npos);
+    CHECK(settings::setChord(b, "Ctrl + Win + Left", err) && b.label == "Ctrl+Win+Left" && b.keys.size() == 3);
+}
+
+static void testBindingExtras() {
+    settings::Settings s;
+    std::string err;
+    CHECK(settings::parse(R"({"bindings": [
+        {"pose": "three", "swipe": "up", "keys": ["volume_up"], "repeat": 5},
+        {"pose": "three", "swipe": "down", "keys": ["mute"]},
+        {"pose": "horns", "swipe": "left", "run": "https://example.com"},
+        {"pose": "horns", "swipe": "right", "run": "C:\\a b.exe", "args": "--x"} ]})", s, err));
+    CHECK(s.bindings.size() == 4 && s.bindings[0].repeat == 5 && s.bindings[0].keys[0].vk == 0xAF);
+    CHECK(s.bindings[1].repeat == 1 && s.bindings[1].keys[0].vk == 0xAD);
+    CHECK(s.bindings[2].keys.empty() && s.bindings[2].run == "https://example.com" && s.bindings[2].label == "https://example.com");
+    CHECK(s.bindings[3].args == "--x");
+    const auto d = settings::defaults();
+    CHECK(d.bindings.size() == 8 && d.bindings[6].repeat == 5 && d.bindings[6].keys[0].vk == 0xAF);
+    for (const char* n : {"volume_down", "play_pause", "next_track", "prev_track", "stop_media", "printscreen"})
+        CHECK(input::keyFromName(n).has_value());
+    expectError(R"({"bindings": [{"pose": "three", "swipe": "up", "keys": ["a"], "run": "x"}]})", "not both");
+    expectError(R"({"bindings": [{"pose": "three", "swipe": "up", "keys": ["a"], "repeat": 0}]})", "repeat");
+    expectError(R"({"bindings": [{"pose": "three", "swipe": "up", "keys": ["a"], "repeat": 99}]})", "repeat");
+    expectError(R"({"bindings": [{"pose": "three", "swipe": "up", "run": ""}]})", ".run");
+    expectError(R"({"bindings": [{"pose": "three", "swipe": "up", "run": "x", "repeat": 2}]})", "repeat");
+    expectError(R"({"bindings": [{"pose": "three", "swipe": "up"}]})", "keys");
 }
 
 static void testLaunchConfig() {
@@ -190,6 +301,10 @@ int main() {
     testOverrides();
     testMonitorSetting();
     testCalibrationFile();
+    testToJsonRoundTrip();
+    testSaveFile();
+    testValidateAndChord();
+    testBindingExtras();
     testLaunchConfig();
     testLaunchErrors();
     testUnknownKeysWarnButCommentsDoNot();

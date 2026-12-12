@@ -8,7 +8,7 @@ namespace hollow::ui {
 namespace {
 constexpr UINT kTrayMsg = WM_APP + 1;
 constexpr UINT kIconId = 1;
-enum : UINT { kIdToggle = 1, kIdPreview, kIdCalibrate, kIdReload, kIdQuit };
+enum : UINT { kIdToggle = 1, kIdPreview, kIdCalibrate, kIdReload, kIdSettings, kIdQuit };
 
 std::wstring widen(const std::string& s) {
     if (s.empty()) return {};
@@ -49,6 +49,8 @@ struct Tray::Impl {
 
     void showMenu() {
         HMENU m = CreatePopupMenu();
+        AppendMenuW(m, MF_STRING, kIdSettings, L"Settings...  (F10)");
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(m, MF_STRING | (controlOn ? MF_CHECKED : 0), kIdToggle, L"Control on  (F8)");
         AppendMenuW(m, MF_STRING | (previewShown ? MF_CHECKED : 0), kIdPreview, L"Show camera preview");
         AppendMenuW(m, MF_STRING, kIdCalibrate, L"Calibrate...  (F6)");
@@ -66,6 +68,7 @@ struct Tray::Impl {
             case kIdPreview: pending.push_back(Command::TogglePreview); break;
             case kIdCalibrate: pending.push_back(Command::Calibrate); break;
             case kIdReload: pending.push_back(Command::Reload); break;
+            case kIdSettings: pending.push_back(Command::Settings); break;
             case kIdQuit: pending.push_back(Command::Quit); break;
             default: break;
         }
@@ -77,7 +80,7 @@ struct Tray::Impl {
             if (msg == kTrayMsg) {
                 const UINT ev = LOWORD(lp);
                 if (ev == WM_RBUTTONUP || ev == WM_CONTEXTMENU) self->showMenu();
-                else if (ev == WM_LBUTTONDBLCLK) self->pending.push_back(Command::TogglePreview);
+                else if (ev == WM_LBUTTONDBLCLK) self->pending.push_back(Command::Settings);
                 return 0;
             }
             if (msg == self->taskbarCreated) {  // Explorer restarted: the icon must be added again

@@ -28,5 +28,6 @@ constexpr int kKeyF6 = 0x75;  // VK_F6: calibrate
 constexpr int kKeyF7 = 0x76;  // VK_F7: reload config
 constexpr int kKeyF8 = 0x77;  // VK_F8: toggle control
 constexpr int kKeyF9 = 0x78;  // VK_F9: quit
+constexpr int kKeyF10 = 0x79;  // VK_F10: settings window
 
 }  // namespace hollow::input

@@ -21,7 +21,9 @@ hollow/
 │   ├── main.cpp                  Entry point, main loop, overlay, hotkeys
 │   ├── ui/
 │   │   ├── tray.h            Tray icon + menu interface
-│   │   └── tray.cpp          Win32 notification-area icon
+│   │   ├── tray.cpp          Win32 notification-area icon
+│   │   ├── settings_window.h Settings window interface
+│   │   └── settings_window.cpp  Win32 settings GUI (tabs, sliders, editors)
 │   ├── app.rc                    Windows resources: icon + version info
 │   ├── core/
 │   │   ├── desktop.h             Monitor selection, virtual-desktop coordinates (no deps)

@@ -25,6 +25,7 @@
 #include "input/mouse.h"
 #include "input/system.h"
 #include "settings/settings.h"
+#include "ui/settings_window.h"
 #include "ui/tray.h"
 #include "vision/hand_tracker.h"
 
@@ -75,6 +76,12 @@ static fs::path calibrationPath(const fs::path& exeDir) {
     return exeDir / "config" / "calibration.json";
 }
 
+// The settings window saves here; it wins over the config that ships next to the exe.
+static fs::path userConfigPath(const fs::path& exeDir) {
+    if (const char* appdata = std::getenv("APPDATA")) return fs::path(appdata) / "Hollow" / "gestures.json";
+    return exeDir / "config" / "gestures.user.json";
+}
+
 static void applyCalibration(const fs::path& path, hollow::settings::Settings& s) {
     std::string err;
     if (hollow::settings::loadCalibration(path.string(), s, err))
@@ -107,10 +114,12 @@ int main(int argc, char** argv) {
     hollow::vision::HandTracker tracker((models / "palm_detection_mediapipe_2023feb.onnx").string(),
                                         (models / "handpose_estimation_mediapipe_2023feb.onnx").string());
 
-    const fs::path configPath = findFile(exeDir, "config/gestures.json");
+    const fs::path shippedConfig = findFile(exeDir, "config/gestures.json");
+    const fs::path userConfig = userConfigPath(exeDir);
+    auto configPath = [&] { return fs::exists(userConfig) ? userConfig : shippedConfig; };
     const fs::path calibPath = calibrationPath(exeDir);
     hollow::settings::Settings settings = hollow::settings::defaults();
-    loadSettings(configPath, settings);
+    loadSettings(configPath(), settings);
     applyCalibration(calibPath, settings);
 
     g::CursorMapper cursor(settings.cursor);
@@ -125,18 +134,19 @@ int main(int argc, char** argv) {
     };
     hollow::Rect target = pickTarget();
 
+    hollow::ui::SettingsWindow gui;
     std::unique_ptr<hollow::ui::Tray> tray;
     if (useTray) tray = std::make_unique<hollow::ui::Tray>();
 
     std::printf("Hollow\n"
-                "  F8 toggle control (starts PAUSED)   F7 reload config   F6 calibrate   F9 / Esc quit\n"
+                "  F8 toggle control (starts PAUSED)   F10 settings window   F6 calibrate   F7 reload   F9 / Esc quit\n"
                 "  Pinch thumb+index = left click/drag   thumb+middle = right click\n"
                 "  Fist = clutch (cursor frozen)   Two fingers up + move hand up/down = scroll\n"
                 "  Three fingers or horns + fast swipe = shortcuts (see config/gestures.json)\n"
                 "  Hold pinky / middle+ring+pinky / ring+pinky still = open an app\n"
-                "  Tray icon: right-click for the menu, double-click to show/hide the preview\n");
+                "  Tray icon: right-click for the menu, double-click for the settings window\n");
 
-    bool enabled = false, f8Held = false, f7Held = false, f6Held = false;
+    bool enabled = false, f8Held = false, f7Held = false, f6Held = false, f10Held = false;
     bool wasModal = false, iconSet = false, showPreview = !startHidden;
     double lostFor = 0, flashFor = 0;
     std::string flash;
@@ -169,7 +179,7 @@ int main(int argc, char** argv) {
     };
     auto reload = [&] {
         apply(clicks.releaseAll());
-        if (loadSettings(configPath, settings)) {
+        if (loadSettings(configPath(), settings)) {
             applyCalibration(calibPath, settings);
             cursor = g::CursorMapper(settings.cursor);
             clicks = g::ClickController(settings.click);
@@ -187,12 +197,28 @@ int main(int argc, char** argv) {
         setPreview(true);  // you need to see the markers
         say("calibration: hold your hand still at the TOP-LEFT of your comfortable area", 4.0);
     };
+    auto openSettings = [&] {
+        apply(clicks.releaseAll());
+        gui.open(settings, int(hollow::input::monitors().size()));
+    };
+    auto applySaved = [&](const hollow::settings::Settings& s) {
+        std::string err;
+        if (!hollow::settings::saveFile(userConfig.string(), s, err)) { say("settings NOT saved: " + err, 4.0); return; }
+        apply(clicks.releaseAll());
+        settings = s;
+        cursor = g::CursorMapper(settings.cursor);
+        clicks = g::ClickController(settings.click);
+        engine = g::GestureEngine(settings);
+        target = pickTarget();
+        say("settings saved", 2.0);
+    };
     auto handle = [&](hollow::ui::Command c) {
         using C = hollow::ui::Command;
         switch (c) {
             case C::Toggle: toggleControl(); break;
             case C::Reload: reload(); break;
             case C::Calibrate: toggleCalibration(); break;
+            case C::Settings: openSettings(); break;
             case C::TogglePreview: setPreview(!showPreview); break;
             case C::Quit: quit = true; break;
         }
@@ -213,6 +239,9 @@ int main(int argc, char** argv) {
 
         // Tray menu and global hotkeys.
         if (tray) for (const auto c : tray->poll()) handle(c);
+        gui.pump();
+        if (auto saved = gui.takeSaved()) applySaved(*saved);
+        if (gui.takeCalibrateRequest() && !calib) toggleCalibration();
         const bool f8 = hollow::input::isKeyDown(hollow::input::kKeyF8);
         if (f8 && !f8Held) toggleControl();
         f8Held = f8;
@@ -222,6 +251,9 @@ int main(int argc, char** argv) {
         const bool f6 = hollow::input::isKeyDown(hollow::input::kKeyF6);
         if (f6 && !f6Held) toggleCalibration();
         f6Held = f6;
+        const bool f10 = hollow::input::isKeyDown(hollow::input::kKeyF10);
+        if (f10 && !f10Held) openSettings();
+        f10Held = f10;
         if (hollow::input::isKeyDown(hollow::input::kKeyF9) || quit) break;
 
         const auto hand = tracker.track(frame);
@@ -272,7 +304,11 @@ int main(int argc, char** argv) {
             }
             if (out.scroll != 0) hollow::input::scroll(out.scroll);
             for (const auto& b : out.triggered) {
-                hollow::input::sendChord(b.keys);
+                if (!b.run.empty()) {
+                    if (!hollow::input::launch(b.run, b.args)) say("could not open " + b.run, 2.0);
+                } else {
+                    for (int i = 0; i < b.repeat; ++i) hollow::input::sendChord(b.keys);
+                }
                 say(std::string("swipe ") + hollow::settings::directionName(b.dir) + " -> " + b.label, 1.5);
             }
             if (out.launch) {

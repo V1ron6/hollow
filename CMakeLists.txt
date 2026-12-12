@@ -34,10 +34,11 @@ if(WIN32)
     src/input/system.cpp
     src/input/launch.cpp
     src/ui/tray.cpp
+    src/ui/settings_window.cpp
     src/app.rc
   )
   target_include_directories(hollow PRIVATE ${OpenCV_INCLUDE_DIRS})
-  target_link_libraries(hollow PRIVATE hollow_logic ${OpenCV_LIBS} shell32 user32)
+  target_link_libraries(hollow PRIVATE hollow_logic ${OpenCV_LIBS} shell32 user32 comctl32 comdlg32)
 
   # Ship models and config next to the exe.
   add_custom_command(TARGET hollow POST_BUILD

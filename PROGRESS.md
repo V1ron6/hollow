@@ -58,6 +58,14 @@ CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stag
 - [ ] CI: confirm the installer step and the release job work (needs the repo's Actions to have write permission for releases)
 - [ ] On a real PC: tray menu, F6 calibration feel, second monitor, 125%/150% scaling, start-at-sign-in
 
+### Settings window (v0.6.0)
+- [x] Win32 window: Cursor / Clicking / Gestures / Shortcuts / Apps tabs, sliders, dropdowns, lists, add/edit dialogs, file picker, restore defaults
+- [x] Per-user config in %APPDATA% (priority over shipped file), save + apply without restart
+- [x] Portable parts tested: toJson round trip, validate, chord parsing, saveFile
+- [x] Windows sources (settings window, tray, input) cross-compiled with MinGW headers; main.cpp checked against stub OpenCV headers
+- [ ] Not seen on screen yet: layout, tab look, list widths. Needs a real run and screenshots from you
+- [ ] CI: MSVC build (stricter than the checks above), manifest merge for visual styles
+
 ### Tracking robustness (v0.3.1, reported: hand lost near edges, fingers confused on rotation/overlap)
 - [x] ROI warp with black fill past the border, landmark-based tracking, tuned thresholds
 - [x] Evaluated old vs new on real webcam-style frames (see docs/TRACKING.md): +5 to +8 points at the edges, 56% -> 75% when sliding out of frame, ~2x faster; rotation unchanged
@@ -86,3 +94,5 @@ CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stag
 | 2026-12-12 | Tracker v0.3.1: ROI warp past borders, frame-to-frame tracking, tuned thresholds, evaluation |
 | 2026-12-12 | Stage 4: pose-to-app launch, launch config, app icon from the logo |
 | 2026-12-12 | Stage 5: tray, calibration, multi-monitor + DPI, installer, release on every build |
+| 2026-12-12 | v0.5.1: media keys, repeat and run bindings, volume swipes |
+| 2026-12-12 | v0.6.0: settings window (F10 / tray), per-user config in %APPDATA% |

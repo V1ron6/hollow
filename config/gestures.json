@@ -45,13 +45,16 @@
   },
 
   "_poses": "two = index+middle up, three = index+middle+ring up, horns = index+pinky up. The fist is always the clutch.",
+  "_bindings": "Each binding: pose + swipe direction -> either \"keys\" (a chord, optional \"repeat\" 1-50) or \"run\" (+ optional \"args\") to open a program, file, folder or URL. Extra key names: volume_up, volume_down, mute, play_pause, next_track, prev_track, printscreen. Example: { \"pose\": \"three\", \"swipe\": \"up\", \"run\": \"https://claude.ai\" }. Screenshot: [\"win\", \"shift\", \"s\"].",
   "bindings": [
     { "pose": "three", "swipe": "left",  "keys": ["ctrl", "win", "left"] },
     { "pose": "three", "swipe": "right", "keys": ["ctrl", "win", "right"] },
     { "pose": "three", "swipe": "up",    "keys": ["win", "tab"] },
     { "pose": "three", "swipe": "down",  "keys": ["win", "d"] },
     { "pose": "horns", "swipe": "left",  "keys": ["alt", "shift", "tab"] },
-    { "pose": "horns", "swipe": "right", "keys": ["alt", "tab"] }
+    { "pose": "horns", "swipe": "right", "keys": ["alt", "tab"] },
+    { "pose": "horns", "swipe": "up",    "keys": ["volume_up"],   "repeat": 5 },
+    { "pose": "horns", "swipe": "down",  "keys": ["volume_down"], "repeat": 5 }
   ],
 
   "_launch": "Hold a pose still for dwell_sec to open an app (cursor is frozen meanwhile). Poses: pinky, three_low (middle+ring+pinky), ring_pinky, or any pose not used for scroll or swipes. 'run' can be an exe, a file, a folder or a URL; 'args' is optional.",

@@ -5,7 +5,7 @@
 
 namespace hollow::ui {
 
-enum class Command { Toggle, Reload, Calibrate, TogglePreview, Quit };
+enum class Command { Toggle, Reload, Calibrate, TogglePreview, Settings, Quit };
 
 // Notification-area icon with a right-click menu. Windows only.
 class Tray {

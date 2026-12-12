@@ -36,10 +36,12 @@ struct SwipeSettings {
 
 // pose + swipe direction -> key chord
 struct Binding {
-    gesture::Pose pose;
-    Direction dir;
-    std::vector<input::Key> keys;
-    std::string label;  // e.g. "ctrl+win+left"
+    gesture::Pose pose = gesture::Pose::None;
+    Direction dir = Direction::Left;
+    std::vector<input::Key> keys;  // chord to press (empty when this binding runs a program instead)
+    std::string label;             // e.g. "ctrl+win+left"
+    int repeat = 1;                // chord repeats, e.g. 5 x volume_up for a bigger step
+    std::string run, args;         // alternative to keys: open a program, file, folder or URL
 };
 
 // Hold a pose still for dwell seconds -> open an app or file.
@@ -66,6 +68,16 @@ struct Settings {
     LaunchSettings launch;
     std::vector<std::string> warnings;  // unknown keys etc. (non-fatal)
 };
+
+// Full settings as config JSON (what the settings window saves). parse(toJson(s)) reproduces s.
+std::string toJson(const Settings& s);
+// "ctrl+win+left" -> b.keys / b.label. False with err on an unknown or empty key.
+bool setChord(Binding& b, const std::string& text, std::string& err);
+// Same checks parse() applies after reading JSON; lets a GUI validate an edited Settings. True if valid.
+bool validate(const Settings& s, std::string& err);
+
+// Write settings as config JSON (creates the folder). False with err on failure.
+bool saveFile(const std::string& path, const Settings& s, std::string& err);
 
 // Calibration is stored per user, separately from gestures.json, and overrides cursor.active_region.
 bool saveCalibration(const std::string& path, float x0, float y0, float x1, float y1, std::string& err);

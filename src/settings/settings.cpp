@@ -27,8 +27,11 @@ namespace {
 struct ParseError { std::string msg; };
 [[noreturn]] void fail(const std::string& m) { throw ParseError{m}; }
 
-Binding makeBinding(Pose p, Direction d, std::initializer_list<const char*> names) {
-    Binding b{p, d, {}, {}};
+Binding makeBinding(Pose p, Direction d, std::initializer_list<const char*> names, int repeat = 1) {
+    Binding b;
+    b.pose = p;
+    b.dir = d;
+    b.repeat = repeat;
     for (const char* n : names) {
         b.keys.push_back(*input::keyFromName(n));
         if (!b.label.empty()) b.label += "+";
@@ -90,6 +93,8 @@ Settings defaults() {
         makeBinding(Pose::Three, Direction::Down, {"win", "d"}),
         makeBinding(Pose::Horns, Direction::Left, {"alt", "shift", "tab"}),
         makeBinding(Pose::Horns, Direction::Right, {"alt", "tab"}),
+        makeBinding(Pose::Horns, Direction::Up, {"volume_up"}, 5),
+        makeBinding(Pose::Horns, Direction::Down, {"volume_down"}, 5),
     };
     s.launch.apps = {
         {Pose::Pinky, "notepad.exe", "", "Notepad"},
@@ -187,10 +192,12 @@ bool parse(const std::string& text, Settings& out, std::string& err) {
                 const std::string ctx = "bindings[" + std::to_string(i) + "]";
                 const json& b = arr[i];
                 if (!b.is_object()) fail(ctx + ": expected an object");
-                warnUnknown(b, {"pose", "swipe", "keys"}, ctx, s.warnings);
-                if (!b.contains("pose") || !b.contains("swipe") || !b.contains("keys"))
-                    fail(ctx + ": needs \"pose\", \"swipe\" and \"keys\"");
-                Binding bind{poseOf(b["pose"], ctx + ".pose", false), Direction::Left, {}, {}};
+                warnUnknown(b, {"pose", "swipe", "keys", "repeat", "run", "args"}, ctx, s.warnings);
+                if (!b.contains("pose") || !b.contains("swipe") || (!b.contains("keys") && !b.contains("run")))
+                    fail(ctx + ": needs \"pose\", \"swipe\" and either \"keys\" or \"run\"");
+                if (b.contains("keys") && b.contains("run")) fail(ctx + ": use either \"keys\" or \"run\", not both");
+                Binding bind;
+                bind.pose = poseOf(b["pose"], ctx + ".pose", false);
                 if (!b["swipe"].is_string()) fail(ctx + ".swipe: expected left, right, up or down");
                 const std::string d = b["swipe"].get<std::string>();
                 if (d == "left") bind.dir = Direction::Left;
@@ -198,14 +205,31 @@ bool parse(const std::string& text, Settings& out, std::string& err) {
                 else if (d == "up") bind.dir = Direction::Up;
                 else if (d == "down") bind.dir = Direction::Down;
                 else fail(ctx + ".swipe: unknown direction '" + d + "' (left, right, up, down)");
-                if (!b["keys"].is_array() || b["keys"].empty()) fail(ctx + ".keys: expected a non-empty array of key names");
-                for (const auto& k : b["keys"]) {
-                    if (!k.is_string()) fail(ctx + ".keys: key names must be strings");
-                    const auto key = input::keyFromName(k.get<std::string>());
-                    if (!key) fail(ctx + ".keys: unknown key '" + k.get<std::string>() + "'");
-                    bind.keys.push_back(*key);
-                    if (!bind.label.empty()) bind.label += "+";
-                    bind.label += k.get<std::string>();
+                if (b.contains("repeat")) {
+                    if (!b["repeat"].is_number_integer() || b["repeat"].get<int>() < 1 || b["repeat"].get<int>() > 50)
+                        fail(ctx + ".repeat: expected a whole number from 1 to 50");
+                    bind.repeat = b["repeat"].get<int>();
+                }
+                if (b.contains("run")) {
+                    if (!b["run"].is_string() || b["run"].get<std::string>().empty())
+                        fail(ctx + ".run: expected a program, file, folder or URL");
+                    bind.run = b["run"].get<std::string>();
+                    bind.label = bind.run;
+                    if (b.contains("args")) {
+                        if (!b["args"].is_string()) fail(ctx + ".args: expected a string");
+                        bind.args = b["args"].get<std::string>();
+                    }
+                    if (bind.repeat != 1) fail(ctx + ": \"repeat\" only applies to \"keys\"");
+                } else {
+                    if (!b["keys"].is_array() || b["keys"].empty()) fail(ctx + ".keys: expected a non-empty array of key names");
+                    for (const auto& k : b["keys"]) {
+                        if (!k.is_string()) fail(ctx + ".keys: key names must be strings");
+                        const auto key = input::keyFromName(k.get<std::string>());
+                        if (!key) fail(ctx + ".keys: unknown key '" + k.get<std::string>() + "'");
+                        bind.keys.push_back(*key);
+                        if (!bind.label.empty()) bind.label += "+";
+                        bind.label += k.get<std::string>();
+                    }
                 }
                 for (const auto& other : s.bindings)
                     if (other.pose == bind.pose && other.dir == bind.dir)
@@ -280,6 +304,104 @@ bool loadFile(const std::string& path, Settings& out, std::string& err) {
     std::stringstream ss;
     ss << f.rdbuf();
     return parse(ss.str(), out, err);
+}
+
+static const char* monitorJson(int m, json& out) {
+    if (m == -1) out = "all";
+    else if (m == 1) out = "primary";
+    else out = m;
+    return "";
+}
+
+std::string toJson(const Settings& s) {
+    json bindings = json::array();
+    for (const auto& b : s.bindings) {
+        json j = {{"pose", gesture::poseName(b.pose)}, {"swipe", directionName(b.dir)}};
+        if (!b.run.empty()) {
+            j["run"] = b.run;
+            if (!b.args.empty()) j["args"] = b.args;
+        } else {
+            json keys = json::array();
+            size_t start = 0;
+            while (start <= b.label.size()) {
+                const size_t plus = b.label.find('+', start);
+                keys.push_back(b.label.substr(start, plus == std::string::npos ? std::string::npos : plus - start));
+                if (plus == std::string::npos) break;
+                start = plus + 1;
+            }
+            j["keys"] = keys;
+            if (b.repeat != 1) j["repeat"] = b.repeat;
+        }
+        bindings.push_back(j);
+    }
+    json apps = json::array();
+    for (const auto& a : s.launch.apps) {
+        json j = {{"pose", gesture::poseName(a.pose)}, {"run", a.run}, {"label", a.label}};
+        if (!a.args.empty()) j["args"] = a.args;
+        apps.push_back(j);
+    }
+    json mon;
+    monitorJson(s.cursor.monitor, mon);
+    json root = {
+        {"version", 2},
+        {"cursor", {{"landmark", s.cursor.landmark}, {"active_region", {s.cursor.x0, s.cursor.y0, s.cursor.x1, s.cursor.y1}},
+                    {"monitor", mon}, {"min_cutoff", s.cursor.minCutoff}, {"beta", s.cursor.beta}}},
+        {"click", {{"down_below", s.click.downBelow}, {"up_above", s.click.upAbove}, {"frames", s.click.downFrames},
+                   {"lost_release_sec", s.click.lostReleaseSec}}},
+        {"poses", {{"extended_min", s.poses.extendedMin}, {"curled_max", s.poses.curledMax}, {"frames", s.poses.frames}}},
+        {"scroll", {{"enabled", s.scroll.enabled}, {"pose", gesture::poseName(s.scroll.pose)}, {"gain", s.scroll.gain},
+                    {"invert", s.scroll.invert}, {"deadzone", s.scroll.deadzone}}},
+        {"swipe", {{"min_distance", s.swipe.minDistance}, {"max_time", s.swipe.maxTime}, {"min_speed", s.swipe.minSpeed},
+                   {"dominance", s.swipe.dominance}, {"cooldown", s.swipe.cooldown}}},
+        {"bindings", bindings},
+        {"launch", {{"dwell_sec", s.launch.dwell}, {"cooldown_sec", s.launch.cooldown}, {"apps", apps}}},
+    };
+    return root.dump(2) + "\n";
+}
+
+bool setChord(Binding& b, const std::string& text, std::string& err) {
+    std::vector<input::Key> keys;
+    std::string label;
+    size_t start = 0;
+    while (true) {
+        const size_t plus = text.find('+', start);
+        std::string name = text.substr(start, plus == std::string::npos ? std::string::npos : plus - start);
+        const auto a = name.find_first_not_of(" \t");
+        const auto z = name.find_last_not_of(" \t");
+        name = a == std::string::npos ? "" : name.substr(a, z - a + 1);
+        if (name.empty()) { err = "keys: empty key name (write like ctrl+win+left)"; return false; }
+        const auto k = input::keyFromName(name);
+        if (!k) { err = "keys: unknown key '" + name + "'"; return false; }
+        keys.push_back(*k);
+        if (!label.empty()) label += "+";
+        label += name;
+        if (plus == std::string::npos) break;
+        start = plus + 1;
+    }
+    b.keys = std::move(keys);
+    b.label = std::move(label);
+    return true;
+}
+
+bool validate(const Settings& s, std::string& err) {
+    Settings tmp;
+    return parse(toJson(s), tmp, err);
+}
+
+bool saveFile(const std::string& path, const Settings& s, std::string& err) {
+    if (!validate(s, err)) return false;
+    try {
+        const std::filesystem::path p(path);
+        if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path());
+        std::ofstream f(path, std::ios::binary | std::ios::trunc);
+        if (!f) { err = "cannot write " + path; return false; }
+        f << toJson(s);
+        if (!f) { err = "cannot write " + path; return false; }
+        return true;
+    } catch (const std::exception& e) {
+        err = e.what();
+        return false;
+    }
 }
 
 bool saveCalibration(const std::string& path, float x0, float y0, float x1, float y1, std::string& err) {

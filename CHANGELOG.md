@@ -4,6 +4,31 @@ Format: newest first. Versions follow stages until 1.0.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
+### Added
+- **Settings window** (F10, tray menu "Settings...", or double-click the tray icon). No JSON editing needed:
+  - Cursor: which screen, what the cursor follows, smoothness and speed sliders, calibrate button
+  - Clicking: pinch thresholds, confirm frames, release delay
+  - Gestures: scrolling (pose, speed, reverse), swipe length / speed / pause, pose sensitivity
+  - Shortcuts: add / edit / remove swipe shortcuts, with a ready-made action list (virtual desktops, screenshot, lock, volume, play/pause...), custom keys, repeat count, or open a program / file / website (with a file picker)
+  - Apps: add / edit / remove hold-to-open apps, hold time and wait time
+  - Conflicts (a pose used twice, scroll pose reused...) are caught with a plain message before anything is applied; Restore defaults keeps your calibrated area
+- Settings are saved per user in `%APPDATA%\Hollow\gestures.json` (takes priority over the file next to the exe, so upgrades never overwrite your choices); applied instantly on Save
+- `settings::toJson`, `saveFile`, `validate`, `setChord` (round-trip tested)
+
+### Changed
+- Tray double-click opens the settings window (the preview toggle stays in the menu)
+
+## [0.5.1] - 2026-12-12
+
+### Added
+- Media and system keys for bindings: `volume_up`, `volume_down`, `mute`, `play_pause`, `next_track`, `prev_track`, `stop_media`, `printscreen`, `capslock`
+- Binding `repeat` (1-50): send the chord several times, for a bigger step
+- Bindings can open things: `"run"` (+ optional `"args"`) opens a program, file, folder or URL on a swipe, instead of `"keys"`
+- Default swipes: horns up / down = volume up / down (5 steps)
+- Tests for the new binding forms, key names and their errors
+
 ## [0.5.0] - 2026-12-12 (Stage 5: polish)
 
 ### Added

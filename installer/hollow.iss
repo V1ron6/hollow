@@ -1,7 +1,7 @@
 ; Inno Setup script. Build: ISCC /DAppVersion=0.5.0 installer\hollow.iss  (CI does this)
 ; Expects the packaged app in ..\dist\hollow (exe, DLLs, models\, config\).
 #ifndef AppVersion
-  #define AppVersion "0.5.0"
+  #define AppVersion "0.6.0"
 #endif
 
 [Setup]
