@@ -46,10 +46,10 @@ bool setWindowIcon(const char* title) {
         return static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, cx, cy, 0));
     };
     HICON big = load(GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
-    HICON small = load(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+    HICON smallIcon = load(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
     if (big) SendMessageW(w, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(big));
-    if (small) SendMessageW(w, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(small));
-    return big || small;
+    if (smallIcon) SendMessageW(w, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(smallIcon));
+    return big || smallIcon;
 }
 
 }  // namespace hollow::input
