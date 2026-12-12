@@ -10,7 +10,8 @@ hollow/
 ├── config/
 │   └── gestures.json             Gesture -> action mapping (stage 3 consumes it)
 ├── docs/
-│   └── LAYOUT.md                 This file
+│   ├── LAYOUT.md                 This file
+│   └── TRACKING.md               Tracker method, evaluation, limits
 ├── models/
 │   ├── README.md                 Provenance, checksums, I/O shapes, licenses
 │   ├── palm_detection_mediapipe_2023feb.onnx
@@ -22,8 +23,9 @@ hollow/
 │   ├── capture/
 │   │   └── camera.h              Webcam capture (OpenCV, DirectShow)
 │   ├── vision/
-│   │   ├── hand_tracker.h        Palm detect + 21 landmarks
-│   │   └── hand_tracker.cpp      Port of opencv_zoo mp_palmdet / mp_handpose
+│   │   ├── roi.h                 ROI geometry (rotation, crop matrix), no OpenCV
+│   │   ├── hand_tracker.h        Palm detect + landmarks + frame-to-frame tracking
+│   │   └── hand_tracker.cpp      Palm decode (opencv_zoo-derived), ROI warp, landmark model
 │   ├── gesture/
 │   │   ├── one_euro.h            One-Euro smoothing filter
 │   │   ├── cursor_mapper.h       Landmark -> smoothed screen pixel (no OS deps)
@@ -42,6 +44,7 @@ hollow/
 ├── tests/
 │   ├── test_cursor.cpp           Mapping + smoothing tests (any OS)
 │   ├── test_gesture.cpp          Pinch/click/safety tests (any OS)
+│   ├── test_roi.cpp              ROI geometry (any OS)
 │   ├── test_engine.cpp           Poses, scroll, swipes, cooldown (any OS)
 │   └── test_settings.cpp         Config parsing + validation (any OS)
 ├── third_party/

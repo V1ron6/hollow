@@ -33,7 +33,7 @@ Hand-gesture control for Windows. Move the cursor, click, drag files, switch win
 
 Poses only count when every finger is clearly up or clearly curled, so a relaxed hand never triggers them, and the flat open hand is deliberately not a pose. While a pose is held the cursor freezes and no new clicks start.
 
-The preview shows the landmark skeleton, per-frame time, the current pose and live pinch ratios.
+The preview shows the landmark skeleton, per-frame time (`track` = following the hand, `detect` = searching), the current pose and live pinch ratios. A hand partly outside the frame keeps being tracked.
 
 ## Configure
 
@@ -42,6 +42,7 @@ Everything above lives in [`config/gestures.json`](config/gestures.json): pinch 
 ## Docs
 
 - [Project layout](docs/LAYOUT.md)
+- [Hand tracking: method and evaluation](docs/TRACKING.md)
 - [Progress log](PROGRESS.md)
 - [Changelog](CHANGELOG.md)
 - [Models and licenses](models/README.md)

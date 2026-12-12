@@ -11,7 +11,7 @@ target_include_directories(hollow_logic SYSTEM PUBLIC third_party)
 
 # Tests build and run on any OS.
 enable_testing()
-foreach(t cursor gesture engine settings)
+foreach(t cursor gesture engine settings roi)
   add_executable(test_${t} tests/test_${t}.cpp)
   target_link_libraries(test_${t} PRIVATE hollow_logic)
   add_test(NAME ${t} COMMAND test_${t})

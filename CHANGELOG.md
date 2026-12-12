@@ -4,6 +4,19 @@ Format: newest first. Versions follow stages until 1.0.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-12
+
+### Changed
+- Tracker: the hand crop is now one rotated square warped straight to the model input and allowed to extend past the frame border (black fill), instead of a crop clipped to the frame and rotated in a second pass
+- Tracker: follows the hand from frame to frame (next crop from last landmarks) and re-detects only when confidence drops; about 2x faster while tracking
+- Palm score threshold 0.5 -> 0.25 and landmark acquisition confidence 0.8 -> 0.7 (verified: 0 false hands on 47 hand-free images); tracking keeps going down to 0.5
+- Landmarks can now fall slightly outside 0..1 when the hand is partly out of view
+- Overlay shows `track` / `detect`; F8 resets the tracker
+
+### Added
+- `vision/roi.h`: OpenCV-free ROI geometry; `tests/test_roi.cpp` (rotation sign, crop matrix, palm and landmark ROIs, rotation invariance, validity), mutation-checked
+- `docs/TRACKING.md`: method, evaluation numbers and their limits
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

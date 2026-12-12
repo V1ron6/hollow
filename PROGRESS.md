@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 
 ## Current stage: 3 (Gesture engine) code complete, awaiting first run on Windows
 
@@ -38,10 +38,16 @@ CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stag
 - [ ] Tune pose thresholds, scroll gain and swipe speed on a real hand
 - [ ] Verify the shortcuts on Windows (virtual desktops, Task View, Alt+Tab)
 
+### Tracking robustness (v0.3.1, reported: hand lost near edges, fingers confused on rotation/overlap)
+- [x] ROI warp with black fill past the border, landmark-based tracking, tuned thresholds
+- [x] Evaluated old vs new on real webcam-style frames (see docs/TRACKING.md): +5 to +8 points at the edges, 56% -> 75% when sliding out of frame, ~2x faster; rotation unchanged
+- [ ] Confirm on your webcam that edge loss improved; if fingers still jump, add per-landmark smoothing
+
 ## Verification status (honest)
 
 - Verified: all unit tests (cursor, gesture, engine, settings) pass on Linux; the Windows app compiled in CI as of stage 2 (build #2). Model shapes checked via Python OpenCV.
-- NOT verified: anything on a real hand or webcam (accuracy, ms/frame, thresholds), the Win32 input paths at runtime, and the stage 3 Windows compile (main.cpp and keyboard.cpp are only built on Windows).
+- Verified (Python mirror, not the C++ app): tracker accuracy old vs new on 35 real frames, see docs/TRACKING.md.
+- NOT verified: the C++ tracker rewrite compiles (only CI will say) and anything on a real hand or webcam (accuracy, ms/frame, thresholds), the Win32 input paths at runtime, and the stage 3 Windows compile (main.cpp and keyboard.cpp are only built on Windows).
 
 ## Likely tuning once running
 
@@ -57,3 +63,4 @@ CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stag
 | 2026-12-09 | Stage 0 tracker (C++/OpenCV DNN) + Stage 1 cursor, tests, bundled models, CI tests job |
 | 2026-12-10 | Stage 2: pinch click/drag, right click, fist clutch, safety releases, gesture tests |
 | 2026-12-11 | Stage 3: pose engine, scroll, swipes, JSON config + F7 reload, key chords, tests |
+| 2026-12-12 | Tracker v0.3.1: ROI warp past borders, frame-to-frame tracking, tuned thresholds, evaluation |

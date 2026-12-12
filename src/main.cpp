@@ -114,6 +114,7 @@ int main(int, char** argv) {
             apply(clicks.releaseAll());  // never leave a button held across a toggle
             cursor.reset();
             engine.reset();
+            tracker.reset();
         }
         f8Held = f8;
         const bool f7 = hollow::input::isKeyDown(hollow::input::kKeyF7);
@@ -178,7 +179,7 @@ int main(int, char** argv) {
         cv::rectangle(frame, {int(cc.x0 * frame.cols), int(cc.y0 * frame.rows)},
                       {int(cc.x1 * frame.cols), int(cc.y1 * frame.rows)}, {90, 90, 90}, 1);
         const double total = tracker.lastPalmMs() + tracker.lastLandmarkMs();
-        cv::putText(frame, cv::format("%s | %.1f ms", enabled ? "CONTROL ON" : "PAUSED (F8)", total), {10, 24},
+        cv::putText(frame, cv::format("%s | %.1f ms %s", enabled ? "CONTROL ON" : "PAUSED (F8)", total, tracker.tracking() ? "track" : "detect"), {10, 24},
                     cv::FONT_HERSHEY_SIMPLEX, 0.55, enabled ? cv::Scalar(80, 255, 80) : cv::Scalar(80, 80, 255), 2);
         cv::putText(frame,
                     cv::format("pinch idx %.2f mid %.2f  pose:%s %s%s", rIndex > 100 ? 0.0 : rIndex, rMiddle > 100 ? 0.0 : rMiddle,
