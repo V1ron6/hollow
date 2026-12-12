@@ -14,8 +14,8 @@ inline Rect boundingRect(const std::vector<Rect>& rs) {
     if (rs.empty()) return {};
     int x0 = rs[0].x, y0 = rs[0].y, x1 = rs[0].x + rs[0].w, y1 = rs[0].y + rs[0].h;
     for (const auto& r : rs) {
-        x0 = std::min(x0, r.x); y0 = std::min(y0, r.y);
-        x1 = std::max(x1, r.x + r.w); y1 = std::max(y1, r.y + r.h);
+        x0 = (std::min)(x0, r.x); y0 = (std::min)(y0, r.y);
+        x1 = (std::max)(x1, r.x + r.w); y1 = (std::max)(y1, r.y + r.h);
     }
     return {x0, y0, x1 - x0, y1 - y0};
 }
