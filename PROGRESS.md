@@ -58,6 +58,11 @@ CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stag
 - [ ] CI: confirm the installer step and the release job work (needs the repo's Actions to have write permission for releases)
 - [ ] On a real PC: tray menu, F6 calibration feel, second monitor, 125%/150% scaling, start-at-sign-in
 
+### Cursor stability (v0.6.2, reported: unstable, moves to places not pointed at)
+- [x] Jump guard + acquire delay, steady zone, tracker size-consistency check, GUI controls; tested on Linux, mutation-checked
+- [ ] Not reproduced here (no camera): the real cause is unconfirmed. Needs your feedback: does it still happen, in `track` or `detect`, with what background/lighting
+- [ ] If it persists: record a short video of the overlay (or the ms / track-detect readout) so the cause can be pinned down
+
 ### Settings window (v0.6.0)
 - [x] Win32 window: Cursor / Clicking / Gestures / Shortcuts / Apps tabs, sliders, dropdowns, lists, add/edit dialogs, file picker, restore defaults
 - [x] Per-user config in %APPDATA% (priority over shipped file), save + apply without restart
@@ -97,3 +102,4 @@ CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stag
 | 2026-12-12 | v0.5.1: media keys, repeat and run bindings, volume swipes |
 | 2026-12-12 | v0.6.0: settings window (F10 / tray), per-user config in %APPDATA% |
 | 2026-12-12 | v0.6.1: MSVC build fixes from the repo (small macro, min/max), NOMINMAX |
+| 2026-12-13 | v0.6.2: cursor stability (jump guard, steady zone, tracker size check) |

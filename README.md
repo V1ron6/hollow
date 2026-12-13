@@ -42,6 +42,10 @@ The preview shows the landmark skeleton, per-frame time (`track` = following the
 
 Press **F10** (or right-click the tray icon, then **Settings...**; double-clicking the icon also works). Everything is a slider, dropdown or list: which screen the cursor uses, click sensitivity, scrolling, swipe sensitivity, your shortcuts and your apps. Pick shortcuts from a list (next desktop, screenshot, volume, play/pause...) or type keys, and choose apps with a file picker. **Save** applies it right away; your choices are stored in `%APPDATA%\Hollow\gestures.json`, so updates never overwrite them. Advanced users can still edit the JSON, see below.
 
+## If the cursor is unstable
+
+Open Settings (F10), Cursor tab: raise **Steady zone** (try 4-5 px), turn **Ignore sudden jumps** on and lower **Fastest hand movement allowed** if it still flies off, and move **Smoothness** toward "steadier". Good light on your hand and a plain background help most: a busy background (posters, faces) is what makes the hand model latch on to the wrong thing. The overlay shows `track` while it follows your hand and `detect` while it is searching; a lot of `detect` flicker means it keeps losing the hand.
+
 ## Install
 
 Download from the [Releases](../../releases) page: `hollow-setup-<version>.exe` (installs for your user, no admin needed, optional start at sign-in) or the portable `hollow-windows-x64.zip`. Every successful build on `main` publishes a pre-release; version tags (`v0.5.0`) publish normal releases.

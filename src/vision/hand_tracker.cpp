@@ -79,8 +79,12 @@ std::optional<Hand> HandTracker::track(const cv::Mat& bgr) {
         const Roi roi = roiFromLandmarks(prev_);
         if (valid(roi, bgr.cols, bgr.rows)) {
             if (const auto px = runRoi(bgr, roi, kTrackConf)) {
-                landmarkMs_ = msSince(t0);
-                return toHand(*px);
+                std::array<Vec2, 21> cur;
+                for (int i = 0; i < 21; ++i) cur[i] = {(*px)[i].x, (*px)[i].y};
+                if (plausibleStep(prev_, cur)) {  // else: size jumped, the model latched onto something else
+                    landmarkMs_ = msSince(t0);
+                    return toHand(*px);
+                }
             }
         }
         landmarkMs_ = msSince(t0);

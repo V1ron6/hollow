@@ -265,7 +265,7 @@ enum Id {
     kSave = 1001, kClose, kDefaults, kCalibrate,
     kBindAdd = 2001, kBindEdit, kBindRemove, kBindReset,
     kAppAdd = 3001, kAppEdit, kAppRemove,
-    kMonitor = 4001, kLandmark, kScrollPose, kScrollOn, kInvert, kList1 = 5001, kList2,
+    kMonitor = 4001, kLandmark, kScrollPose, kScrollOn, kInvert, kJump, kList1 = 5001, kList2,
 };
 
 }  // namespace
@@ -282,7 +282,8 @@ struct SettingsWindow::Impl {
 
     HWND hwnd = nullptr, tab = nullptr;
     HWND pages[5] = {};
-    HWND monitorCombo = nullptr, landmarkCombo = nullptr, scrollPose = nullptr, scrollOn = nullptr, invert = nullptr;
+    HWND monitorCombo = nullptr, landmarkCombo = nullptr, scrollPose = nullptr, scrollOn = nullptr, invert = nullptr,
+         jump = nullptr;
     HWND bindList = nullptr, appList = nullptr;
     std::vector<Row> rows;
     Settings ws;
@@ -396,10 +397,15 @@ struct SettingsWindow::Impl {
                   [](const Settings& s) { return s.cursor.minCutoff; }, [](Settings& s, double v) { s.cursor.minCutoff = v; });
         addSlider(p, 148, L"Speed boost", 0, 0.2, false, L"how quickly fast moves catch up",
                   [](const Settings& s) { return s.cursor.beta; }, [](Settings& s, double v) { s.cursor.beta = v; });
+        addSlider(p, 204, L"Steady zone (pixels)", 0, 10, false, L"hand wobble smaller than this is ignored",
+                  [](const Settings& s) { return s.cursor.deadbandPx; }, [](Settings& s, double v) { s.cursor.deadbandPx = v; });
+        jump = make(p, L"BUTTON", L"Ignore sudden jumps (recommended if the cursor flies away)", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 264, 500, 20, kJump);
+        addSlider(p, 290, L"Fastest hand movement allowed", 1, 10, false, L"lower = stricter",
+                  [](const Settings& s) { return s.cursor.maxSpeed; }, [](Settings& s, double v) { s.cursor.maxSpeed = v; });
         make(p, L"STATIC",
              L"The camera area that covers your whole screen can be set by showing Hollow where your hand is comfortable.",
-             SS_LEFT, 14, 214, 500, 34);
-        make(p, L"BUTTON", L"Calibrate comfortable area...", BS_PUSHBUTTON | WS_TABSTOP, 14, 254, 220, 30, kCalibrate);
+             SS_LEFT, 14, 352, 500, 34);
+        make(p, L"BUTTON", L"Calibrate comfortable area...", BS_PUSHBUTTON | WS_TABSTOP, 14, 388, 220, 30, kCalibrate);
     }
 
     void buildClickPage(HWND p) {
@@ -519,6 +525,7 @@ struct SettingsWindow::Impl {
         for (const auto& r : rows) sliderToControl(r);
         fillMonitors();
         SendMessageW(landmarkCombo, CB_SETCURSEL, ws.cursor.landmark == 8 ? 1 : 0, 0);
+        SendMessageW(jump, BM_SETCHECK, ws.cursor.jumpGuard ? BST_CHECKED : BST_UNCHECKED, 0);
         SendMessageW(scrollOn, BM_SETCHECK, ws.scroll.enabled ? BST_CHECKED : BST_UNCHECKED, 0);
         SendMessageW(invert, BM_SETCHECK, ws.scroll.invert ? BST_CHECKED : BST_UNCHECKED, 0);
         SendMessageW(scrollPose, CB_SETCURSEL, size_t(poseIndex(ws.scroll.pose)), 0);
@@ -675,6 +682,7 @@ struct SettingsWindow::Impl {
                 if (!commit(c)) SendMessageW(scrollOn, BM_SETCHECK, ws.scroll.enabled ? BST_CHECKED : BST_UNCHECKED, 0);
                 break;
             }
+            case kJump: ws.cursor.jumpGuard = SendMessageW(jump, BM_GETCHECK, 0, 0) == BST_CHECKED; break;
             case kInvert: ws.scroll.invert = SendMessageW(invert, BM_GETCHECK, 0, 0) == BST_CHECKED; break;
             case kBindAdd: {
                 Binding b;

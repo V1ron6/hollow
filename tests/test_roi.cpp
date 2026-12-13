@@ -1,5 +1,6 @@
 // ROI geometry tests (any OS, no OpenCV). The same formulas were cross-checked against the Python
 // reference used to evaluate the tracker (max difference ~5e-10 on 400 random cases).
+#include <array>
 #include <cmath>
 #include <cstdio>
 
@@ -105,7 +106,27 @@ static void testValid() {
     CHECK(valid({-50, 100, 200, 0}, 640, 480));      // centre outside the frame is allowed (hand leaving view)
 }
 
+static std::array<Vec2, 21> handOfPalm(double palm) {
+    std::array<Vec2, 21> h{};
+    for (auto& p : h) p = {100, 100};
+    h[9] = {100, 100 - palm};
+    return h;
+}
+
+static void testPlausibleStep() {
+    const auto base = handOfPalm(80);
+    CHECK(plausibleStep(base, handOfPalm(80)));
+    CHECK(plausibleStep(base, handOfPalm(100)) && plausibleStep(base, handOfPalm(60)));  // normal reach in/out
+    CHECK(plausibleStep(base, handOfPalm(40)) && plausibleStep(base, handOfPalm(160)));  // limits are inclusive
+    CHECK(!plausibleStep(base, handOfPalm(30)) && !plausibleStep(base, handOfPalm(200)));
+    CHECK(!plausibleStep(base, handOfPalm(0)) && !plausibleStep(handOfPalm(0), base));
+    auto bad = base;
+    bad[9].x = NAN;
+    CHECK(!plausibleStep(base, bad));
+}
+
 int main() {
+    testPlausibleStep();
     testRotationFrom();
     testMatrix();
     testRoiFromPalm();

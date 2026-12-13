@@ -120,7 +120,7 @@ bool parse(const std::string& text, Settings& out, std::string& err) {
         // cursor
         {
             const json& o = object(root, "cursor", "cursor", empty);
-            warnUnknown(o, {"landmark", "active_region", "monitor", "min_cutoff", "beta"}, "cursor", s.warnings);
+            warnUnknown(o, {"landmark", "active_region", "monitor", "min_cutoff", "beta", "deadband_px", "jump_guard", "max_speed"}, "cursor", s.warnings);
             if (o.contains("monitor")) {
                 const json& m = o["monitor"];
                 if (m.is_string() && m.get<std::string>() == "primary") s.cursor.monitor = 1;
@@ -131,6 +131,9 @@ bool parse(const std::string& text, Settings& out, std::string& err) {
             s.cursor.landmark = int(number(o, "landmark", s.cursor.landmark, "cursor", 0, 20));
             s.cursor.minCutoff = number(o, "min_cutoff", s.cursor.minCutoff, "cursor", 0.01, 100);
             s.cursor.beta = number(o, "beta", s.cursor.beta, "cursor", 0, 100);
+            s.cursor.deadbandPx = number(o, "deadband_px", s.cursor.deadbandPx, "cursor", 0, 50);
+            s.cursor.jumpGuard = boolean(o, "jump_guard", s.cursor.jumpGuard, "cursor");
+            s.cursor.maxSpeed = number(o, "max_speed", s.cursor.maxSpeed, "cursor", 0.5, 50);
             if (o.contains("active_region")) {
                 const json& r = o["active_region"];
                 if (!r.is_array() || r.size() != 4) fail("cursor.active_region: expected [x0, y0, x1, y1]");
@@ -345,7 +348,8 @@ std::string toJson(const Settings& s) {
     json root = {
         {"version", 2},
         {"cursor", {{"landmark", s.cursor.landmark}, {"active_region", {s.cursor.x0, s.cursor.y0, s.cursor.x1, s.cursor.y1}},
-                    {"monitor", mon}, {"min_cutoff", s.cursor.minCutoff}, {"beta", s.cursor.beta}}},
+                    {"monitor", mon}, {"min_cutoff", s.cursor.minCutoff}, {"beta", s.cursor.beta},
+                    {"deadband_px", s.cursor.deadbandPx}, {"jump_guard", s.cursor.jumpGuard}, {"max_speed", s.cursor.maxSpeed}}},
         {"click", {{"down_below", s.click.downBelow}, {"up_above", s.click.upAbove}, {"frames", s.click.downFrames},
                    {"lost_release_sec", s.click.lostReleaseSec}}},
         {"poses", {{"extended_min", s.poses.extendedMin}, {"curled_max", s.poses.curledMax}, {"frames", s.poses.frames}}},

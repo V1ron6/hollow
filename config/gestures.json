@@ -8,6 +8,10 @@
     "active_region": [0.1, 0.1, 0.9, 0.9],
     "_monitor": "1 or \"primary\" = main screen, 2.. = other screens, \"all\" = all screens as one big desktop. F6 (or the tray menu) calibrates active_region and overrides it.",
     "monitor": "primary",
+    "_stability": "deadband_px: ignore hand wobble smaller than this many screen pixels. jump_guard: hold a point that moves faster than max_speed (frame heights per second) until it stays put for a few frames; a hand that appears or reappears must also stay still briefly before it moves the cursor.",
+    "deadband_px": 2.0,
+    "jump_guard": true,
+    "max_speed": 4.0,
     "min_cutoff": 1.0,
     "beta": 0.02
   },

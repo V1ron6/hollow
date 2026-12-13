@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "gesture/one_euro.h"
@@ -15,6 +16,11 @@ struct CursorConfig {
     float x0 = 0.10f, y0 = 0.10f, x1 = 0.90f, y1 = 0.90f;
     // Which screen the cursor covers: 1 = primary, 2.. = other monitors, -1 = all monitors together.
     int monitor = 1;
+    // Ignore hand movement smaller than this many screen pixels (steadier when the hand rests).
+    double deadbandPx = 2.0;
+    // Hold a point that "moves" faster than maxSpeed (frame heights per second) until it persists.
+    bool jumpGuard = true;
+    double maxSpeed = 4.0;
     double minCutoff = 1.0;  // Hz, jitter suppression at rest
     double beta = 0.02;      // speed coefficient, lag reduction when moving (screen px/s)
 };
@@ -30,16 +36,24 @@ public:
         const double v = clamp01((ny - cfg_.y0) / (cfg_.y1 - cfg_.y0));
         const double sx = fx_.filter(u * (screenW - 1), dt);
         const double sy = fy_.filter(v * (screenH - 1), dt);
-        return {std::clamp(int(sx + 0.5), 0, screenW - 1), std::clamp(int(sy + 0.5), 0, screenH - 1)};
+        // Deadband: small wobbles around the last output do not move the cursor.
+        if (haveLast_ && std::hypot(sx - lastX_, sy - lastY_) < cfg_.deadbandPx) return lastOut_;
+        haveLast_ = true;
+        lastX_ = sx; lastY_ = sy;
+        lastOut_ = {std::clamp(int(sx + 0.5), 0, screenW - 1), std::clamp(int(sy + 0.5), 0, screenH - 1)};
+        return lastOut_;
     }
 
-    void reset() { fx_.reset(); fy_.reset(); }
+    void reset() { fx_.reset(); fy_.reset(); haveLast_ = false; }
     const CursorConfig& config() const { return cfg_; }
 
 private:
     static double clamp01(double x) { return std::min(1.0, std::max(0.0, x)); }
     CursorConfig cfg_;
     OneEuro fx_, fy_;
+    bool haveLast_ = false;
+    double lastX_ = 0, lastY_ = 0;
+    std::pair<int, int> lastOut_{0, 0};
 };
 
 }  // namespace hollow::gesture

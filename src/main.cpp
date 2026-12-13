@@ -18,6 +18,7 @@
 #include "gesture/calibration.h"
 #include "gesture/cursor_mapper.h"
 #include "gesture/engine.h"
+#include "gesture/point_guard.h"
 #include "gesture/hand_features.h"
 #include "gesture/pinch.h"
 #include "input/keyboard.h"
@@ -125,6 +126,13 @@ int main(int argc, char** argv) {
     g::CursorMapper cursor(settings.cursor);
     g::ClickController clicks(settings.click);
     g::GestureEngine engine(settings);
+    auto makeGuard = [&] {
+        g::PointGuard::Config c;
+        c.enabled = settings.cursor.jumpGuard;
+        c.maxSpeed = settings.cursor.maxSpeed;
+        return g::PointGuard(c);
+    };
+    g::PointGuard guard = makeGuard();
     const auto& cc = cursor.config();
 
     // Which screen the hand covers (re-read on reload so an unplugged monitor falls back to the primary).
@@ -172,6 +180,7 @@ int main(int argc, char** argv) {
         enabled = !enabled;
         apply(clicks.releaseAll());  // never leave a button held across a toggle
         cursor.reset();
+        guard.reset();
         engine.reset();
         tracker.reset();
         syncTray();
@@ -184,6 +193,7 @@ int main(int argc, char** argv) {
             cursor = g::CursorMapper(settings.cursor);
             clicks = g::ClickController(settings.click);
             engine = g::GestureEngine(settings);
+            guard = makeGuard();
             target = pickTarget();
             say("config reloaded", 2.0);
         } else {
@@ -209,6 +219,7 @@ int main(int argc, char** argv) {
         cursor = g::CursorMapper(settings.cursor);
         clicks = g::ClickController(settings.click);
         engine = g::GestureEngine(settings);
+        guard = makeGuard();
         target = pickTarget();
         say("settings saved", 2.0);
     };
@@ -279,6 +290,7 @@ int main(int argc, char** argv) {
                     settings.cursor.x0 = r.x0; settings.cursor.y0 = r.y0;
                     settings.cursor.x1 = r.x1; settings.cursor.y1 = r.y1;
                     cursor = g::CursorMapper(settings.cursor);
+                    guard.reset();
                     say("calibration saved", 3.0);
                 } else {
                     say("calibration NOT saved: " + err, 4.0);
@@ -291,15 +303,19 @@ int main(int argc, char** argv) {
             }
         }
 
+        // Cursor point protection: a wrong detection must not teleport the cursor.
+        const auto* gp = hand ? &(*hand)[cc.landmark] : nullptr;
+        const auto gr = guard.update(gp != nullptr, gp ? gp->x : 0.f, gp ? gp->y : 0.f, dt, aspect);
+        if (gr.relocked) cursor.reset();  // accepted jump: no smoothing glide across the screen
+
         const auto out = calib ? g::EngineOutput{} : engine.update(hand ? &*hand : nullptr, aspect, dt);
         if (wasModal && !out.modal) cursor.reset();  // no glide when the "mouse" is set back down
         wasModal = out.modal;
 
         if (enabled && !calib) {
-            apply(clicks.update(hand.has_value(), rIndex, rMiddle, out.modal, dt));
-            if (hand && !out.modal) {
-                const auto& p = (*hand)[cc.landmark];
-                const auto [x, y] = cursor.map(p.x, p.y, dt, target.w, target.h);
+            apply(clicks.update(gr.valid, rIndex, rMiddle, out.modal, dt));  // an unconfirmed hand cannot click
+            if (gr.valid && !out.modal) {
+                const auto [x, y] = cursor.map(gr.x, gr.y, dt, target.w, target.h);
                 hollow::input::moveAbs(target.x + x, target.y + y);
             }
             if (out.scroll != 0) hollow::input::scroll(out.scroll);

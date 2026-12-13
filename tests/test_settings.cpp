@@ -108,6 +108,7 @@ static void testToJsonRoundTrip() {
     CHECK(r.cursor.monitor == 1 && r.launch.dwell == d.launch.dwell);
     // everything changed, including run bindings, repeats, unusual monitor choices
     settings::Settings s = d;
+    s.cursor.deadbandPx = 5; s.cursor.jumpGuard = false; s.cursor.maxSpeed = 7;
     s.cursor.monitor = -1; s.cursor.landmark = 8; s.cursor.minCutoff = 2.5; s.cursor.beta = 0.1;
     s.cursor.x0 = 0.2f; s.cursor.y0 = 0.15f; s.cursor.x1 = 0.85f; s.cursor.y1 = 0.9f;
     s.click.downBelow = 0.2; s.click.upAbove = 0.5; s.click.downFrames = s.click.upFrames = 4; s.click.lostReleaseSec = 0.6;
@@ -129,6 +130,7 @@ static void testToJsonRoundTrip() {
     settings::Settings t;
     CHECK(settings::parse(settings::toJson(s), t, err));
     CHECK(sameBindings(s, t) && t.warnings.empty());
+    CHECK(t.cursor.deadbandPx == 5 && !t.cursor.jumpGuard && t.cursor.maxSpeed == 7);
     CHECK(t.cursor.monitor == 3 && t.cursor.landmark == 8 && t.cursor.minCutoff == 2.5 && t.cursor.x0 == 0.2f && t.cursor.y1 == 0.9f);
     CHECK(t.click.downBelow == 0.2 && t.click.upFrames == 4 && t.poses.frames == 5 && !t.scroll.enabled);
     CHECK(t.scroll.pose == gesture::Pose::Three && t.scroll.gain == 900 && t.scroll.invert);
@@ -217,6 +219,17 @@ static void testLaunchErrors() {
     expectError(R"({"launch": {"apps": [{"pose": "three", "run": "a"}]}})", "swipe bindings");
 }
 
+static void testStabilitySettings() {
+    settings::Settings s;
+    std::string err;
+    CHECK(settings::defaults().cursor.jumpGuard && settings::defaults().cursor.deadbandPx == 2.0);
+    CHECK(settings::parse(R"({"cursor": {"deadband_px": 4, "jump_guard": false, "max_speed": 9}})", s, err));
+    CHECK(s.cursor.deadbandPx == 4 && !s.cursor.jumpGuard && s.cursor.maxSpeed == 9);
+    expectError(R"({"cursor": {"deadband_px": -1}})", "deadband_px");
+    expectError(R"({"cursor": {"max_speed": 0}})", "max_speed");
+    expectError(R"({"cursor": {"jump_guard": "yes"}})", "jump_guard");
+}
+
 static void testMonitorSetting() {
     settings::Settings s;
     std::string err;
@@ -299,6 +312,7 @@ int main() {
     testEmptyConfigGivesDefaults();
     testShippedConfigParsesAndMatchesDefaults();
     testOverrides();
+    testStabilitySettings();
     testMonitorSetting();
     testCalibrationFile();
     testToJsonRoundTrip();

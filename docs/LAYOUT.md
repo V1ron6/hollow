@@ -35,6 +35,7 @@ hollow/
 │   │   ├── hand_tracker.h        Palm detect + landmarks + frame-to-frame tracking
 │   │   └── hand_tracker.cpp      Palm decode (opencv_zoo-derived), ROI warp, landmark model
 │   ├── gesture/
+│   │   ├── point_guard.h         Cursor teleport protection (no deps)
 │   │   ├── calibration.h         Two-corner calibration state machine (no deps)
 │   │   ├── one_euro.h            One-Euro smoothing filter
 │   │   ├── cursor_mapper.h       Landmark -> smoothed screen pixel (no OS deps)
@@ -56,6 +57,7 @@ hollow/
 ├── tests/
 │   ├── test_cursor.cpp           Mapping + smoothing tests (any OS)
 │   ├── test_gesture.cpp          Pinch/click/safety tests (any OS)
+│   ├── test_guard.cpp            Point guard + cursor deadband (any OS)
 │   ├── test_desktop.cpp          Monitors, coordinates, calibration (any OS)
 │   ├── test_roi.cpp              ROI geometry (any OS)
 │   ├── test_engine.cpp           Poses, scroll, swipes, cooldown (any OS)

@@ -71,6 +71,18 @@ inline Vec2 apply(const std::array<double, 6>& m, double u, double v) {
     return {m[0] * u + m[1] * v + m[2], m[3] * u + m[4] * v + m[5]};
 }
 
+// Palm length (wrist -> middle-finger knuckle) in pixels.
+inline double palmLength(const std::array<Vec2, 21>& L) { return std::hypot(L[9].x - L[0].x, L[9].y - L[0].y); }
+
+// A hand does not change size by half or double between two frames. When tracking from the last
+// frame's crop, a result that does so is the model latching onto something else: reject it.
+inline bool plausibleStep(const std::array<Vec2, 21>& prev, const std::array<Vec2, 21>& cur) {
+    const double a = palmLength(prev), b = palmLength(cur);
+    if (!(a > 1e-6) || !(b > 1e-6) || !std::isfinite(a) || !std::isfinite(b)) return false;
+    const double ratio = b / a;
+    return ratio >= 0.5 && ratio <= 2.0;
+}
+
 inline bool valid(const Roi& r, int frameW, int frameH) {
     return std::isfinite(r.cx) && std::isfinite(r.cy) && std::isfinite(r.size) && std::isfinite(r.rot) &&
            r.size >= 16 && r.size <= 4.0 * std::max(frameW, frameH);

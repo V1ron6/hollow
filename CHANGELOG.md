@@ -4,6 +4,15 @@ Format: newest first. Versions follow stages until 1.0.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-13
+
+### Fixed (cursor unstable, jumping to places you did not point at)
+- **Jump guard** (`gesture/point_guard.h`): a point that moves faster than a real hand (`cursor.max_speed`, default 4 frame heights per second) is held in place until it stays put for 4 frames; a hand that appears or reappears must stay put for 4 frames before it may move the cursor, and until then it cannot click either. Short dropouts (under 0.25 s) keep the lock, so normal tracking has no added delay
+- **Steady zone** (`cursor.deadband_px`, default 2 px): hand wobble smaller than this no longer moves the cursor
+- Tracker: while following the hand, a result whose palm size changes by more than 2x between frames is rejected and the hand is searched for again, instead of trusting a crop that latched onto something else
+- Settings window: new "Steady zone", "Ignore sudden jumps" and "Fastest hand movement allowed" controls on the Cursor tab
+- Tests for the guard (acquire, spikes, relock, dropouts, speed scaling with frame time), the deadband, the size check and the new settings (mutation-checked)
+
 ## [0.6.1] - 2026-12-12
 
 ### Fixed
