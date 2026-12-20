@@ -120,7 +120,7 @@ bool parse(const std::string& text, Settings& out, std::string& err) {
         // cursor
         {
             const json& o = object(root, "cursor", "cursor", empty);
-            warnUnknown(o, {"landmark", "active_region", "monitor", "min_cutoff", "beta", "deadband_px", "jump_guard", "max_speed"}, "cursor", s.warnings);
+            warnUnknown(o, {"landmark", "hold_clicks", "active_region", "monitor", "min_cutoff", "beta", "deadband_px", "jump_guard", "max_speed"}, "cursor", s.warnings);
             if (o.contains("monitor")) {
                 const json& m = o["monitor"];
                 if (m.is_string() && m.get<std::string>() == "primary") s.cursor.monitor = 1;
@@ -128,7 +128,13 @@ bool parse(const std::string& text, Settings& out, std::string& err) {
                 else if (m.is_number_integer() && m.get<int>() >= 1 && m.get<int>() <= 16) s.cursor.monitor = m.get<int>();
                 else fail("cursor.monitor: use \"primary\", \"all\" or a monitor number 1-16 (1 = primary)");
             }
-            s.cursor.landmark = int(number(o, "landmark", s.cursor.landmark, "cursor", 0, 20));
+            if (o.contains("landmark") && o["landmark"].is_string()) {
+                if (o["landmark"].get<std::string>() != "palm") fail("cursor.landmark: use \"palm\" or a landmark number 0-20");
+                s.cursor.landmark = gesture::kPalmAnchor;
+            } else {
+                s.cursor.landmark = int(number(o, "landmark", s.cursor.landmark, "cursor", 0, 20));
+            }
+            s.cursor.holdClicks = boolean(o, "hold_clicks", s.cursor.holdClicks, "cursor");
             s.cursor.minCutoff = number(o, "min_cutoff", s.cursor.minCutoff, "cursor", 0.01, 100);
             s.cursor.beta = number(o, "beta", s.cursor.beta, "cursor", 0, 100);
             s.cursor.deadbandPx = number(o, "deadband_px", s.cursor.deadbandPx, "cursor", 0, 50);
@@ -347,7 +353,7 @@ std::string toJson(const Settings& s) {
     monitorJson(s.cursor.monitor, mon);
     json root = {
         {"version", 2},
-        {"cursor", {{"landmark", s.cursor.landmark}, {"active_region", {s.cursor.x0, s.cursor.y0, s.cursor.x1, s.cursor.y1}},
+        {"cursor", {{"landmark", s.cursor.landmark == gesture::kPalmAnchor ? json("palm") : json(s.cursor.landmark)}, {"hold_clicks", s.cursor.holdClicks}, {"active_region", {s.cursor.x0, s.cursor.y0, s.cursor.x1, s.cursor.y1}},
                     {"monitor", mon}, {"min_cutoff", s.cursor.minCutoff}, {"beta", s.cursor.beta},
                     {"deadband_px", s.cursor.deadbandPx}, {"jump_guard", s.cursor.jumpGuard}, {"max_speed", s.cursor.maxSpeed}}},
         {"click", {{"down_below", s.click.downBelow}, {"up_above", s.click.upAbove}, {"frames", s.click.downFrames},

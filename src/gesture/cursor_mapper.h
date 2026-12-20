@@ -7,10 +7,14 @@
 
 namespace hollow::gesture {
 
+constexpr int kPalmAnchor = -1;  // CursorConfig::landmark value: average of the four knuckles
+
 struct CursorConfig {
-    // Index knuckle: it does not move when you pinch, so clicking does not shift the cursor.
-    // Use 8 (index fingertip) to follow the tip instead.
-    int landmark = 5;
+    // What the cursor follows: -1 = palm (average of the four knuckles, the steadiest), 5 = index knuckle,
+    // 8 = index fingertip, or any landmark 0-20.
+    int landmark = kPalmAnchor;
+    // Rewind and hold the cursor while you click or change pose (see anchor_hold.h).
+    bool holdClicks = true;
     // Active region of the camera frame (normalized) mapped to the whole screen.
     // Reaching the screen edges then needs only a comfortable hand movement.
     float x0 = 0.10f, y0 = 0.10f, x1 = 0.90f, y1 = 0.90f;
@@ -21,8 +25,8 @@ struct CursorConfig {
     // Hold a point that "moves" faster than maxSpeed (frame heights per second) until it persists.
     bool jumpGuard = true;
     double maxSpeed = 4.0;
-    double minCutoff = 1.0;  // Hz, jitter suppression at rest
-    double beta = 0.02;      // speed coefficient, lag reduction when moving (screen px/s)
+    double minCutoff = 0.6;  // Hz, jitter suppression at rest (lower = steadier)
+    double beta = 0.012;      // speed coefficient, lag reduction when moving (screen px/s)
 };
 
 // Normalized (mirrored) frame coordinate -> smoothed screen pixel. No OS or vision deps.

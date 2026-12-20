@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "capture/camera.h"
+#include "gesture/anchor_hold.h"
 #include "gesture/calibration.h"
 #include "gesture/cursor_mapper.h"
 #include "gesture/engine.h"
@@ -92,14 +93,16 @@ static void applyCalibration(const fs::path& path, hollow::settings::Settings& s
 }
 
 int main(int argc, char** argv) {
-    bool startHidden = false, useTray = true;
+    bool startHidden = false, useTray = true, trace = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--minimized") startHidden = true;
         else if (a == "--no-tray") useTray = false;
+        else if (a == "--trace") trace = true;
         else if (a == "--help" || a == "-h") {
-            std::printf("hollow [--minimized] [--no-tray]\n  --minimized  start with the camera preview and console hidden (tray only)\n"
-                        "  --no-tray    no notification-area icon\n");
+            std::printf("hollow [--minimized] [--no-tray] [--trace]\n  --minimized  start with the camera preview and console hidden (tray only)\n"
+                        "  --no-tray    no notification-area icon\n"
+                        "  --trace      record what the hand and cursor do to %%APPDATA%%\\Hollow\\trace.csv (to send for diagnosis)\n");
             return 0;
         }
     }
@@ -133,6 +136,12 @@ int main(int argc, char** argv) {
         return g::PointGuard(c);
     };
     g::PointGuard guard = makeGuard();
+    auto makeHold = [&] {
+        g::AnchorHold::Config c;
+        c.enabled = settings.cursor.holdClicks;
+        return g::AnchorHold(c);
+    };
+    g::AnchorHold anchorHold = makeHold();
     const auto& cc = cursor.config();
 
     // Which screen the hand covers (re-read on reload so an unplugged monitor falls back to the primary).
@@ -156,7 +165,7 @@ int main(int argc, char** argv) {
 
     bool enabled = false, f8Held = false, f7Held = false, f6Held = false, f10Held = false;
     bool wasModal = false, iconSet = false, showPreview = !startHidden;
-    double lostFor = 0, flashFor = 0;
+    double lostFor = 0, flashFor = 0, fps = 0, traceT = 0;
     std::string flash;
     std::optional<g::Calibrator> calib;
     cv::Mat frame;
@@ -181,6 +190,7 @@ int main(int argc, char** argv) {
         apply(clicks.releaseAll());  // never leave a button held across a toggle
         cursor.reset();
         guard.reset();
+        anchorHold.reset();
         engine.reset();
         tracker.reset();
         syncTray();
@@ -194,6 +204,7 @@ int main(int argc, char** argv) {
             clicks = g::ClickController(settings.click);
             engine = g::GestureEngine(settings);
             guard = makeGuard();
+            anchorHold = makeHold();
             target = pickTarget();
             say("config reloaded", 2.0);
         } else {
@@ -220,6 +231,7 @@ int main(int argc, char** argv) {
         clicks = g::ClickController(settings.click);
         engine = g::GestureEngine(settings);
         guard = makeGuard();
+        anchorHold = makeHold();
         target = pickTarget();
         say("settings saved", 2.0);
     };
@@ -235,6 +247,21 @@ int main(int argc, char** argv) {
         }
     };
 
+    std::FILE* traceFile = nullptr;
+    long traceRows = 0;
+    if (trace) {
+        const fs::path tp = fs::path(userConfig).parent_path() / "trace.csv";
+        std::error_code ec;
+        fs::create_directories(tp.parent_path(), ec);
+        traceFile = std::fopen(tp.string().c_str(), "w");
+        if (traceFile) {
+            std::fprintf(traceFile, "t,dt,hand,tracking,x,y,guard_valid,relocked,held,pose_changing,pose,pinch_idx,pinch_mid,left,right,screen_x,screen_y\n");
+            std::printf("tracing to %s\n", tp.string().c_str());
+        } else {
+            std::printf("could not open %s for tracing\n", tp.string().c_str());
+        }
+    }
+
     syncTray();
     if (startHidden) hollow::input::hideConsole();
 
@@ -243,6 +270,7 @@ int main(int argc, char** argv) {
         double dt = std::chrono::duration<double>(now - last).count();
         last = now;
         dt = std::min(std::max(dt, 1e-3), 0.1);
+        fps = fps == 0 ? 1.0 / dt : 0.92 * fps + 0.08 * (1.0 / dt);
         flashFor = std::max(0.0, flashFor - dt);
 
         cv::flip(frame, frame, 1);  // mirror: moving your hand right moves the cursor right
@@ -281,8 +309,8 @@ int main(int argc, char** argv) {
 
         if (calib) {
             // Calibrating: the hand only draws the area, it does not control anything.
-            const auto* p = hand ? &(*hand)[cc.landmark] : nullptr;
-            calib->update(p != nullptr, p ? p->x : 0.f, p ? p->y : 0.f, dt);
+            const auto cp0 = hand ? g::cursorPoint(*hand, cc.landmark) : hollow::Landmark{};
+            calib->update(hand.has_value(), cp0.x, cp0.y, dt);
             if (calib->state() == g::Calibrator::State::Done) {
                 const auto& r = calib->region();
                 std::string err;
@@ -291,6 +319,7 @@ int main(int argc, char** argv) {
                     settings.cursor.x1 = r.x1; settings.cursor.y1 = r.y1;
                     cursor = g::CursorMapper(settings.cursor);
                     guard.reset();
+                    anchorHold.reset();
                     say("calibration saved", 3.0);
                 } else {
                     say("calibration NOT saved: " + err, 4.0);
@@ -304,19 +333,29 @@ int main(int argc, char** argv) {
         }
 
         // Cursor point protection: a wrong detection must not teleport the cursor.
-        const auto* gp = hand ? &(*hand)[cc.landmark] : nullptr;
-        const auto gr = guard.update(gp != nullptr, gp ? gp->x : 0.f, gp ? gp->y : 0.f, dt, aspect);
+        const auto cur = hand ? g::cursorPoint(*hand, cc.landmark) : hollow::Landmark{};
+        const auto gr = guard.update(hand.has_value(), cur.x, cur.y, dt, aspect);
         if (gr.relocked) cursor.reset();  // accepted jump: no smoothing glide across the screen
 
         const auto out = calib ? g::EngineOutput{} : engine.update(hand ? &*hand : nullptr, aspect, dt);
         if (wasModal && !out.modal) cursor.reset();  // no glide when the "mouse" is set back down
         wasModal = out.modal;
 
+        // Hold the cursor where you aimed while a pinch closes or a pose forms (and until a drag really starts).
+        const bool pressedNow = clicks.leftDown() || clicks.rightDown();
+        const bool approach = gr.valid && std::min(rIndex, rMiddle) < settings.click.downBelow * 1.5;
+        const auto ah = gr.valid ? anchorHold.update(gr.x, gr.y, dt, aspect, enabled && (approach || pressedNow || out.changing), pressedNow)
+                                 : g::AnchorHold::Result{};
+        if (!gr.valid) anchorHold.reset();
+        int screenX = -1, screenY = -1;
+
         if (enabled && !calib) {
             apply(clicks.update(gr.valid, rIndex, rMiddle, out.modal, dt));  // an unconfirmed hand cannot click
             if (gr.valid && !out.modal) {
-                const auto [x, y] = cursor.map(gr.x, gr.y, dt, target.w, target.h);
-                hollow::input::moveAbs(target.x + x, target.y + y);
+                const auto [x, y] = cursor.map(ah.x, ah.y, dt, target.w, target.h);
+                screenX = target.x + x;
+                screenY = target.y + y;
+                hollow::input::moveAbs(screenX, screenY);
             }
             if (out.scroll != 0) hollow::input::scroll(out.scroll);
             for (const auto& b : out.triggered) {
@@ -333,6 +372,15 @@ int main(int argc, char** argv) {
             }
         }
 
+        if (traceFile) {
+            traceT += dt;
+            std::fprintf(traceFile, "%.3f,%.4f,%d,%d,%.4f,%.4f,%d,%d,%d,%d,%d,%.3f,%.3f,%d,%d,%d,%d\n", traceT, dt, hand ? 1 : 0,
+                         tracker.tracking() ? 1 : 0, cur.x, cur.y, gr.valid ? 1 : 0, gr.relocked ? 1 : 0, ah.held ? 1 : 0,
+                         out.changing ? 1 : 0, int(out.pose), rIndex > 100 ? -1.0 : rIndex, rMiddle > 100 ? -1.0 : rMiddle,
+                         clicks.leftDown() ? 1 : 0, clicks.rightDown() ? 1 : 0, screenX, screenY);
+            if (++traceRows % 30 == 0) std::fflush(traceFile);
+        }
+
         if (!showPreview) continue;  // hidden: no drawing, the tray menu is the UI
 
         // Overlay.
@@ -342,7 +390,8 @@ int main(int argc, char** argv) {
             auto px = [&](int i) { return cv::Point(int(h[i].x * sz.width), int(h[i].y * sz.height)); };
             for (const auto& b : kBones) cv::line(frame, px(b[0]), px(b[1]), {255, 211, 34}, 2);
             for (int i = 0; i < 21; ++i) cv::circle(frame, px(i), 3, {255, 255, 255}, cv::FILLED);
-            cv::circle(frame, px(cc.landmark), 8, {0, 200, 255}, 2);
+            const auto cp = g::cursorPoint(h, cc.landmark);
+            cv::circle(frame, {int(cp.x * sz.width), int(cp.y * sz.height)}, 8, ah.held ? cv::Scalar(80, 80, 255) : cv::Scalar(0, 200, 255), 2);
             const bool pressed = clicks.leftDown() || clicks.rightDown();
             cv::line(frame, px(hollow::lm::ThumbTip), px(clicks.rightDown() ? hollow::lm::MiddleTip : hollow::lm::IndexTip),
                      pressed ? cv::Scalar(80, 255, 80) : cv::Scalar(120, 120, 120), pressed ? 4 : 1);
@@ -350,7 +399,7 @@ int main(int argc, char** argv) {
         cv::rectangle(frame, {int(cc.x0 * frame.cols), int(cc.y0 * frame.rows)},
                       {int(cc.x1 * frame.cols), int(cc.y1 * frame.rows)}, {90, 90, 90}, 1);
         const double total = tracker.lastPalmMs() + tracker.lastLandmarkMs();
-        cv::putText(frame, cv::format("%s | %.1f ms %s", enabled ? "CONTROL ON" : "PAUSED (F8)", total, tracker.tracking() ? "track" : "detect"), {10, 24},
+        cv::putText(frame, cv::format("%s | %.1f ms %.0f fps %s%s", enabled ? "CONTROL ON" : "PAUSED (F8)", total, fps, tracker.tracking() ? "track" : "detect", ah.held ? " HOLD" : ""), {10, 24},
                     cv::FONT_HERSHEY_SIMPLEX, 0.55, enabled ? cv::Scalar(80, 255, 80) : cv::Scalar(80, 80, 255), 2);
         cv::putText(frame,
                     cv::format("pinch idx %.2f mid %.2f  pose:%s %s%s", rIndex > 100 ? 0.0 : rIndex, rMiddle > 100 ? 0.0 : rMiddle,
@@ -362,7 +411,7 @@ int main(int argc, char** argv) {
                 const cv::Point a(int(calib->firstX() * frame.cols), int(calib->firstY() * frame.rows));
                 cv::drawMarker(frame, a, {80, 255, 80}, cv::MARKER_CROSS, 24, 2);
             }
-            cv::putText(frame, first ? "CALIBRATE 1/2: hold your index knuckle at the TOP-LEFT of your comfortable area"
+            cv::putText(frame, first ? "CALIBRATE 1/2: hold your hand still at the TOP-LEFT of your comfortable area"
                                      : "CALIBRATE 2/2: now hold it at the BOTTOM-RIGHT",
                         {10, 72}, cv::FONT_HERSHEY_SIMPLEX, 0.5, {0, 220, 255}, 1);
             const int w = frame.cols - 20, y = frame.rows - 44;
@@ -386,5 +435,6 @@ int main(int argc, char** argv) {
     }
 
     apply(clicks.releaseAll());  // quit/camera loss must not leave a button held
+    if (traceFile) std::fclose(traceFile);
     return 0;
 }

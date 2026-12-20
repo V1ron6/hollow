@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "core/hand.h"
+#include "gesture/cursor_mapper.h"
 
 namespace hollow::gesture {
 
@@ -62,6 +63,20 @@ inline Landmark palmCenter(const Hand& h) {
     float x = 0, y = 0;
     for (int i : ids) { x += h[i].x; y += h[i].y; }
     return {x / 5.f, y / 5.f, 0.f};
+}
+
+// Mean of the four knuckles only (no wrist): steadier than one landmark, and it does not move when
+// the fingers close for a pinch.
+inline Landmark knuckleCenter(const Hand& h) {
+    static constexpr int ids[] = {lm::IndexMcp, lm::MiddleMcp, lm::RingMcp, lm::PinkyMcp};
+    float x = 0, y = 0;
+    for (int i : ids) { x += h[i].x; y += h[i].y; }
+    return {x / 4.f, y / 4.f, 0.f};
+}
+
+// The point that drives the cursor: a landmark index, or kPalmAnchor (-1) for the knuckle average.
+inline Landmark cursorPoint(const Hand& h, int anchor) {
+    return anchor == kPalmAnchor ? knuckleCenter(h) : h[size_t(anchor)];
 }
 
 }  // namespace hollow::gesture

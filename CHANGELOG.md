@@ -4,6 +4,17 @@ Format: newest first. Versions follow stages until 1.0.
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-20
+
+### Changed (cursor stability)
+- **Hold while clicking** (`gesture/anchor_hold.h`, `cursor.hold_clicks`, on by default): when a click is approaching, a pose is changing, or a button is down, the cursor rewinds ~0.12 s and freezes, so the pinch motion no longer drags the pointer off the target. A held button turns into a drag only after the hand moves a real distance
+- **Palm-centre anchor** (`cursor.landmark = "palm"`, new default): the cursor follows the centre of the four knuckles instead of one knuckle, which does not shift when fingers curl. Index knuckle / fingertip still selectable
+- Smoothing retuned: `min_cutoff` 0.6, `beta` 0.012
+- Settings window: new anchor option and "Hold the cursor still" checkbox
+- Overlay shows ms, fps, track/detect and HOLD
+- `--trace` writes `%APPDATA%\Hollow\trace.csv` (per-frame cursor, guard, hold and pose data) for diagnosing jumps
+- Tests: anchor-hold, palm anchor, settings round trip, engine `changing` flag
+
 ## [0.6.2] - 2026-12-13
 
 ### Fixed (cursor unstable, jumping to places you did not point at)

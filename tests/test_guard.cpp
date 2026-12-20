@@ -1,7 +1,9 @@
 // PointGuard (cursor teleport protection) and cursor deadband tests. Any OS.
 #include <cstdio>
 
+#include "gesture/anchor_hold.h"
 #include "gesture/cursor_mapper.h"
+#include "gesture/hand_features.h"
 #include "gesture/point_guard.h"
 
 using namespace hollow::gesture;
@@ -125,7 +127,82 @@ static void testDeadband() {
     CHECK(n.map(0.5f + 2.0f / 1920 * 0.8f, 0.5f, DT, 1920, 1080) != q0);  // no deadband: a 2 px move follows
 }
 
+static AnchorHold::Result step(AnchorHold& a, float x, float y, bool hold, bool pressed = false) {
+    return a.update(x, y, DT, ASPECT, hold, pressed);
+}
+
+static void testAnchorRewindsAndHolds() {
+    AnchorHold a;
+    float x = 0.30f;
+    for (int i = 0; i < 20; ++i) { x += 0.004f; const auto r = step(a, x, 0.5f, false); CHECK(!r.held && r.x == x); }
+    // pinch starts closing: the hand drifts while the fingers close
+    const float aimed = x;  // where the user was aiming
+    AnchorHold::Result r;
+    for (int i = 0; i < 6; ++i) { x += 0.01f; r = step(a, x, 0.5f, true); }
+    CHECK(r.held);
+    CHECK(r.x < x - 0.03f && std::fabs(r.x - aimed) < 0.05f);  // rewound to roughly where it was aimed (<= 0.12 s back)
+    const float anchor = r.x;
+    for (int i = 0; i < 6; ++i) { r = step(a, x + 0.005f * i, 0.5f, true, false); CHECK(r.held && r.x == anchor); }
+}
+
+static void testAnchorClickAndDrag() {
+    AnchorHold a;
+    for (int i = 0; i < 10; ++i) step(a, 0.5f, 0.5f, false);
+    for (int i = 0; i < 3; ++i) step(a, 0.5f, 0.5f, true);
+    // button down, hand wobbles within the slop: still held
+    auto r = step(a, 0.505f, 0.5f, true, true);
+    CHECK(r.held && r.x == 0.5f);
+    r = step(a, 0.51f, 0.505f, true, true);
+    CHECK(r.held && r.x == 0.5f);
+    // hand really moves: the drag starts and follows the hand
+    r = step(a, 0.56f, 0.5f, true, true);
+    CHECK(!r.held && r.x == 0.56f);
+    r = step(a, 0.6f, 0.5f, true, true);
+    CHECK(!r.held && r.x == 0.6f);
+    r = step(a, 0.6f, 0.5f, false, false);  // button released: free again, no extra hold
+    CHECK(!r.held && r.x == 0.6f);
+}
+
+static void testAnchorReleaseDelayAndDisable() {
+    AnchorHold a;
+    for (int i = 0; i < 10; ++i) step(a, 0.5f, 0.5f, false);
+    step(a, 0.5f, 0.5f, true);
+    auto r = step(a, 0.52f, 0.5f, false);  // hold ended, but the fingers opening still nudges the hand
+    CHECK(r.held && r.x < 0.52f);
+    for (int i = 0; i < 4; ++i) r = step(a, 0.52f, 0.5f, false);
+    CHECK(!r.held && r.x == 0.52f);
+    AnchorHold::Config c;
+    c.enabled = false;
+    AnchorHold off(c);
+    for (int i = 0; i < 5; ++i) { r = step(off, 0.1f * i, 0.5f, true, true); CHECK(!r.held && r.x == 0.1f * i); }
+    AnchorHold b;
+    for (int i = 0; i < 10; ++i) step(b, 0.5f, 0.5f, false);
+    step(b, 0.5f, 0.5f, true);
+    b.reset();
+    CHECK(!b.holding() && !step(b, 0.9f, 0.5f, false).held);
+}
+
+static void testCursorPoint() {
+    hollow::Hand h{};
+    for (auto& p : h) p = {0.5f, 0.5f, 0};
+    h[hollow::lm::IndexMcp] = {0.4f, 0.4f, 0};
+    h[hollow::lm::MiddleMcp] = {0.5f, 0.4f, 0};
+    h[hollow::lm::RingMcp] = {0.6f, 0.4f, 0};
+    h[hollow::lm::PinkyMcp] = {0.7f, 0.4f, 0};
+    h[hollow::lm::Wrist] = {0.55f, 0.9f, 0};
+    const auto c = cursorPoint(h, kPalmAnchor);
+    CHECK(std::fabs(c.x - 0.55f) < 1e-6 && std::fabs(c.y - 0.4f) < 1e-6);  // wrist is not part of it
+    CHECK(cursorPoint(h, 8).x == 0.5f && cursorPoint(h, hollow::lm::IndexMcp).x == 0.4f);
+    // averaging four noisy knuckles is steadier than one of them
+    h[hollow::lm::IndexMcp].x += 0.04f;
+    CHECK(std::fabs(cursorPoint(h, kPalmAnchor).x - c.x) < std::fabs(cursorPoint(h, hollow::lm::IndexMcp).x - 0.4f) / 3);
+}
+
 int main() {
+    testAnchorRewindsAndHolds();
+    testAnchorClickAndDrag();
+    testAnchorReleaseDelayAndDisable();
+    testCursorPoint();
     testAcquireNeedsStillness();
     testNormalMotionPassesThrough();
     testSpikeIsHeldThenIgnored();

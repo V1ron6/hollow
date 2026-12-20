@@ -44,7 +44,7 @@ Press **F10** (or right-click the tray icon, then **Settings...**; double-clicki
 
 ## If the cursor is unstable
 
-Open Settings (F10), Cursor tab: raise **Steady zone** (try 4-5 px), turn **Ignore sudden jumps** on and lower **Fastest hand movement allowed** if it still flies off, and move **Smoothness** toward "steadier". Good light on your hand and a plain background help most: a busy background (posters, faces) is what makes the hand model latch on to the wrong thing. The overlay shows `track` while it follows your hand and `detect` while it is searching; a lot of `detect` flicker means it keeps losing the hand.
+Open Settings (F10), Cursor tab: raise **Steady zone** (try 4-5 px), turn **Ignore sudden jumps** on and lower **Fastest hand movement allowed** if it still flies off, and move **Smoothness** toward "steadier". Good light on your hand and a plain background help most: a busy background (posters, faces) is what makes the hand model latch on to the wrong thing. Keep **Hold the cursor still while clicking** on, and leave the anchor on **Palm**. If it still misbehaves, run `hollow.exe --trace`, reproduce it, and send `%APPDATA%\Hollow\trace.csv`. The overlay shows fps and `track` while it follows your hand and `detect` while it is searching; a lot of `detect` flicker means it keeps losing the hand.
 
 ## Install
 

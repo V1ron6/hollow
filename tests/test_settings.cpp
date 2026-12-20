@@ -46,7 +46,7 @@ static void testEmptyConfigGivesDefaults() {
     CHECK(s.bindings.size() == 8);
     CHECK(s.click.downBelow == 0.28);
     CHECK(s.scroll.pose == gesture::Pose::Two);
-    CHECK(s.cursor.landmark == 5);
+    CHECK(s.cursor.landmark == gesture::kPalmAnchor && s.cursor.holdClicks);
 }
 
 static void testShippedConfigParsesAndMatchesDefaults() {
@@ -219,6 +219,20 @@ static void testLaunchErrors() {
     expectError(R"({"launch": {"apps": [{"pose": "three", "run": "a"}]}})", "swipe bindings");
 }
 
+static void testAnchorSettings() {
+    settings::Settings s;
+    std::string err;
+    CHECK(settings::parse(R"({"cursor": {"landmark": "palm", "hold_clicks": false}})", s, err));
+    CHECK(s.cursor.landmark == gesture::kPalmAnchor && !s.cursor.holdClicks);
+    CHECK(settings::parse(R"({"cursor": {"landmark": 8}})", s, err) && s.cursor.landmark == 8);
+    expectError(R"({"cursor": {"landmark": "thumb"}})", "palm");
+    expectError(R"({"cursor": {"hold_clicks": 1}})", "hold_clicks");
+    // round trip keeps "palm"
+    settings::Settings d = settings::defaults(), t;
+    t.cursor.landmark = 8;
+    CHECK(settings::parse(settings::toJson(d), t, err) && t.cursor.landmark == gesture::kPalmAnchor);
+}
+
 static void testStabilitySettings() {
     settings::Settings s;
     std::string err;
@@ -312,6 +326,7 @@ int main() {
     testEmptyConfigGivesDefaults();
     testShippedConfigParsesAndMatchesDefaults();
     testOverrides();
+    testAnchorSettings();
     testStabilitySettings();
     testMonitorSetting();
     testCalibrationFile();

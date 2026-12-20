@@ -103,3 +103,4 @@ CI build #2 (stage 2) passed on windows-latest: the app compiles with MSVC. Stag
 | 2026-12-12 | v0.6.0: settings window (F10 / tray), per-user config in %APPDATA% |
 | 2026-12-12 | v0.6.1: MSVC build fixes from the repo (small macro, min/max), NOMINMAX |
 | 2026-12-13 | v0.6.2: cursor stability (jump guard, steady zone, tracker size check) |
+| 2026-12-20 | v0.6.3: hold cursor around clicks, palm-centre anchor, retuned smoothing, fps readout, `--trace` log |

@@ -16,6 +16,7 @@ namespace hollow::gesture {
 struct EngineOutput {
     Pose pose = Pose::None;  // debounced pose currently held (only poses that are in use)
     bool modal = false;      // a pose is held: freeze the cursor and block new clicks
+    bool changing = false;   // a pose is being formed or dropped (not yet confirmed): hold the cursor
     int scroll = 0;          // mouse wheel units to send this frame (120 = one notch)
     std::vector<settings::Binding> triggered;  // swipes completed this frame
     double launchProgress = 0;                 // 0..1 while a launch pose is being held
@@ -46,6 +47,7 @@ public:
             if (!used_[int(raw)]) raw = Pose::None;
         }
         debounce(raw);
+        out.changing = raw != stable_ && (raw != Pose::None || stable_ != Pose::None);
         out.pose = stable_;
         out.modal = stable_ != Pose::None;
 

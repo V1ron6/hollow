@@ -230,6 +230,21 @@ static LaunchRun hold(GestureEngine& e, int mask, double seconds, LaunchRun r = 
     return r;
 }
 
+static void testChangingFlag() {
+    GestureEngine e;
+    for (int i = 0; i < 5; ++i) CHECK(!feed(e, makeHand(OPEN)).changing);  // open hand is no pose: nothing changing
+    auto o = feed(e, makeHand(PINKY));
+    CHECK(o.changing && !o.modal);          // 1st frame of a new pose: forming
+    o = feed(e, makeHand(PINKY));
+    CHECK(o.changing && !o.modal);
+    o = feed(e, makeHand(PINKY));           // 3rd frame: confirmed
+    CHECK(!o.changing && o.modal);
+    o = feed(e, makeHand(OPEN));
+    CHECK(o.changing && o.modal);           // dropping the pose also counts
+    for (int i = 0; i < 4; ++i) o = feed(e, makeHand(OPEN));
+    CHECK(!o.changing && !o.modal);
+}
+
 static void testLaunchAfterDwell() {
     GestureEngine e;
     auto r = hold(e, PINKY, 0.8);  // pose debounce (0.1 s) + 0.7 s: still short of the 1.0 s dwell
@@ -279,6 +294,7 @@ static void testLaunchDisabledPosesStayIdle() {
 }
 
 int main() {
+    testChangingFlag();
     testLaunchAfterDwell();
     testLaunchOncePerHoldAndCooldown();
     testLaunchAbortedByEarlyRelease();

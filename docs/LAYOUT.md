@@ -36,6 +36,7 @@ hollow/
 │   │   └── hand_tracker.cpp      Palm decode (opencv_zoo-derived), ROI warp, landmark model
 │   ├── gesture/
 │   │   ├── point_guard.h         Cursor teleport protection (no deps)
+│   │   ├── anchor_hold.h         Rewind and freeze the cursor around clicks (no deps)
 │   │   ├── calibration.h         Two-corner calibration state machine (no deps)
 │   │   ├── one_euro.h            One-Euro smoothing filter
 │   │   ├── cursor_mapper.h       Landmark -> smoothed screen pixel (no OS deps)
