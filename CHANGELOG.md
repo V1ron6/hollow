@@ -4,6 +4,9 @@ Format: newest first. Versions follow stages until 1.0.
 
 ## [Unreleased]
 
+### Added
+- Project site: `index.html` in the repo root (self-contained, no build step), so GitHub Pages can serve it straight from the `main` branch root
+
 ## [0.6.3] - 2026-12-20
 
 ### Changed (cursor stability)

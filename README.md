@@ -54,6 +54,10 @@ Download from the [Releases](../../releases) page: `hollow-setup-<version>.exe` 
 
 The settings window covers all of this; editing the file is optional. Everything above lives in [`config/gestures.json`](config/gestures.json): pinch thresholds, pose sensitivity, scroll speed/direction, swipe speed/distance/cooldown, which monitor the cursor covers (`cursor.monitor`), and the pose + direction -> key chord bindings (for example `{ "pose": "three", "swipe": "up", "keys": ["win", "tab"] }`). A binding can also repeat a chord (`"repeat": 5`) or open something (`"run": "https://example.com"`), and key names include media keys such as `volume_up`, `mute`, `play_pause`, `next_track`. The `launch` section sets the dwell time and which program, file, folder or URL each launch pose opens. Edit it, press **F7**. Mistakes are reported in the console and the previous settings stay active.
 
+## Site
+
+`index.html` in the repo root is the project site. To publish it: repo Settings, Pages, Source = Deploy from a branch, Branch = `main`, folder = `/ (root)`.
+
 ## Docs
 
 - [Project layout](docs/LAYOUT.md)

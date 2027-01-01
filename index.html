@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hollow</title>
+<meta name="claude:search" content="Project site for Hollow, an open-source Windows app that turns a webcam and hand gestures into mouse and keyboard control. Shows an interactive cursor demo, the gesture list, how the tracking works and how to install it. Dark, technical landing page in cyan on near-black.">
+<meta name="description" content="Hollow: control your Windows PC with your hand and a webcam. Open source, C++17.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='512' height='512' rx='112' fill='%230B0F14'/%3E%3Ccircle cx='256' cy='256' r='150' fill='none' stroke='%2322D3EE' stroke-width='28' stroke-linecap='round' stroke-dasharray='820 122' transform='rotate(-60 256 256)'/%3E%3Ccircle cx='273' cy='107' r='18' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Instrument+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Direction: one cyan ring on near-black. Layout: wide left-aligned type, a live cursor stage, ruled tables. */
+:root{color-scheme:dark;--bg:#0B0F14;--bg2:#10161d;--line:#1f2a35;--text:#dbe4ec;--dim:#8394a4;--accent:#22D3EE;--white:#fff;
+--display:'Familjen Grotesk',system-ui,sans-serif;--body:'Instrument Sans',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,4.5vw,46px)}
+.mono{font-family:var(--mono);font-size:13px;color:var(--dim)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0;gap:16px}
+.brand{display:flex;align-items:center;gap:12px;font:700 20px var(--display);text-decoration:none}
+.brand svg{width:34px;height:34px}
+.links{display:flex;gap:22px;font-size:15px;color:var(--dim)}
+.links a{text-decoration:none}.links a:hover{color:var(--white)}
+@media(max-width:560px){.links a:not(.gh){display:none}}
+</style>
+<div class="wrap">
+<nav>
+  <a class="brand" href="#top" aria-label="Hollow home">
+    <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0B0F14" stroke="#1f2a35" stroke-width="8"/><circle cx="256" cy="256" r="150" fill="none" stroke="#22D3EE" stroke-width="28" stroke-linecap="round" stroke-dasharray="820 122" transform="rotate(-60 256 256)"/><circle cx="273" cy="107" r="18" fill="#fff"/></svg>
+    Hollow
+  </a>
+  <div class="links"><a href="#gestures">Gestures</a><a href="#how">How it works</a><a href="#install">Install</a><a class="gh" href="https://github.com/V1ron6/hollow">GitHub</a></div>
+</nav>
+</div>
+
+<style>
+.hero{padding:48px 0 40px;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.hero h1{font-size:clamp(44px,8vw,92px)}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p{max-width:46ch;color:var(--dim);font-size:19px;margin:22px 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-block;padding:13px 22px;border-radius:10px;font:500 16px var(--body);text-decoration:none;border:1px solid var(--line);transition:background .15s,border-color .15s}
+.btn.primary{background:var(--accent);color:#04161b;border-color:var(--accent)}
+.btn.primary:hover{background:#67e3f5}
+.btn:not(.primary):hover{border-color:var(--accent)}
+.facts{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:26px}
+.stage{position:relative;aspect-ratio:1/1;max-height:460px;width:100%;border:1px solid var(--line);border-radius:18px;background:
+ radial-gradient(circle at 1px 1px,#1d2834 1px,transparent 1.5px) 0 0/28px 28px,var(--bg2);overflow:hidden;cursor:none;touch-action:none}
+.stage .hint{position:absolute;left:16px;bottom:14px;right:16px;display:flex;justify-content:space-between;gap:12px}
+.ring{position:absolute;left:0;top:0;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none;will-change:transform}
+.ring i{position:absolute;inset:0;border:5px solid var(--accent);border-radius:50%;transition:transform .12s,background .12s;border-top-color:transparent;transform:rotate(-60deg)}
+.ring.down i{transform:rotate(-60deg) scale(.55);background:rgba(34,211,238,.25)}
+.ring b{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--white)}
+.target{position:absolute;width:74px;height:74px;margin:-37px;border:1px dashed var(--dim);border-radius:10px;display:grid;place-items:center;font:12px var(--mono);color:var(--dim);transition:border-color .15s,color .15s,background .15s}
+.target.hit{border-color:var(--accent);color:var(--accent);background:rgba(34,211,238,.08)}
+@media(max-width:820px){.hero{grid-template-columns:1fr}.stage{max-height:340px}}
+</style>
+<main id="top">
+<div class="wrap hero">
+  <div>
+    <h1>Your hand is the <em>mouse.</em></h1>
+    <p>Hollow turns a webcam into cursor, click, drag, scroll, window switching and app launching on Windows. No gloves, no hardware, no account.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/V1ron6/hollow/releases">Download for Windows</a>
+      <a class="btn" href="https://github.com/V1ron6/hollow">View source</a>
+    </div>
+    <div class="facts mono"><span>C++17</span><span>Open source</span><span>Windows 10/11</span><span>Runs locally, nothing leaves your PC</span></div>
+  </div>
+  <div class="stage" id="stage" role="img" aria-label="Interactive demo: a ring follows your pointer with smoothing; press to pinch">
+    <div class="target" style="left:22%;top:28%">drop</div>
+    <div class="target" style="left:74%;top:44%">drop</div>
+    <div class="target" style="left:38%;top:72%">drop</div>
+    <div class="ring" id="ring"><i></i><b></b></div>
+    <div class="hint mono"><span>Move here. Press to pinch.</span><span id="readout">0 / 3</span></div>
+  </div>
+</div>
+</main>
+
+<style>
+section{padding:72px 0;border-top:1px solid var(--line)}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:34px}
+.head p{max-width:44ch;color:var(--dim);margin:0}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font:500 12px var(--mono);text-align:left;color:var(--dim);padding:10px 12px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.08em}
+.tbl td{padding:16px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl td:first-child{font-weight:500;color:var(--white);white-space:nowrap}
+.fing{display:inline-flex;gap:4px;vertical-align:middle}
+.fing span{width:8px;height:22px;border-radius:4px;background:var(--line)}
+.fing span.up{background:var(--accent)}
+.fing span:first-child{height:14px;margin-top:8px}
+.scroll{overflow-x:auto}
+.note{margin-top:16px}
+</style>
+<section id="gestures"><div class="wrap">
+  <div class="head"><h2>Gestures</h2><p>Bars show which fingers are up, thumb to pinky. Every binding is remappable in the settings window.</p></div>
+  <div class="scroll"><table class="tbl">
+   <thead><tr><th>Gesture</th><th>Fingers</th><th>What it does</th></tr></thead>
+   <tbody>
+    <tr><td>Pinch thumb + index</td><td><span class="fing"><span class="up"></span><span class="up"></span><span></span><span></span><span></span></span></td><td>Left button. Hold the pinch to drag, release to drop.</td></tr>
+    <tr><td>Pinch thumb + middle</td><td><span class="fing"><span class="up"></span><span></span><span class="up"></span><span></span><span></span></span></td><td>Right click.</td></tr>
+    <tr><td>Fist</td><td><span class="fing"><span></span><span></span><span></span><span></span><span></span></span></td><td>Clutch. The cursor freezes so you can reposition your hand, like lifting a mouse.</td></tr>
+    <tr><td>Two fingers up</td><td><span class="fing"><span></span><span class="up"></span><span class="up"></span><span></span><span></span></span></td><td>Move your hand up or down to scroll.</td></tr>
+    <tr><td>Three fingers up</td><td><span class="fing"><span></span><span class="up"></span><span class="up"></span><span class="up"></span><span></span></span></td><td>Swipe left or right for the previous or next virtual desktop, up for Task View, down for show desktop.</td></tr>
+    <tr><td>Horns</td><td><span class="fing"><span></span><span class="up"></span><span></span><span></span><span class="up"></span></span></td><td>Swipe right for Alt+Tab, left for Alt+Shift+Tab, up and down for volume.</td></tr>
+    <tr><td>Pinky only, held 1 s</td><td><span class="fing"><span></span><span></span><span></span><span></span><span class="up"></span></span></td><td>Launches Notepad. A bar fills while you hold; drop your hand to cancel.</td></tr>
+    <tr><td>Middle + ring + pinky, held</td><td><span class="fing"><span></span><span></span><span class="up"></span><span class="up"></span><span class="up"></span></span></td><td>Launches Calculator.</td></tr>
+    <tr><td>Ring + pinky, held</td><td><span class="fing"><span></span><span></span><span></span><span class="up"></span><span class="up"></span></span></td><td>Launches File Explorer.</td></tr>
+   </tbody></table></div>
+  <p class="mono note">Poses only count when each finger is clearly up or clearly curled, so a relaxed open hand never triggers anything. Launch targets can be any program, file, folder or URL.</p>
+</div></section>
+
+<style>
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg2)}
+.flow div{padding:20px 18px;border-right:1px solid var(--line)}
+.flow div:last-child{border-right:0}
+.flow .n{font:500 12px var(--mono);color:var(--accent)}
+.flow h3{font-size:19px;margin:8px 0 8px}
+.flow p{margin:0;font-size:15px;color:var(--dim);line-height:1.5}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:44px}
+.cols h3{font-size:22px;margin-bottom:10px}
+.cols p{margin:0;color:var(--dim);font-size:16px}
+@media(max-width:900px){.flow{grid-template-columns:1fr}.flow div{border-right:0;border-bottom:1px solid var(--line)}.flow div:last-child{border-bottom:0}.cols{grid-template-columns:1fr}}
+</style>
+<section id="how"><div class="wrap">
+  <div class="head"><h2>How it works</h2><p>A small C++ pipeline, frame by frame, with no cloud in the loop.</p></div>
+  <div class="flow">
+    <div><span class="n">01</span><h3>Capture</h3><p>OpenCV reads the webcam. Your hand can sit partly outside the frame.</p></div>
+    <div><span class="n">02</span><h3>Find the hand</h3><p>MediaPipe palm detector finds it, then a landmark model returns 21 points.</p></div>
+    <div><span class="n">03</span><h3>Track</h3><p>After the first find, the last landmarks place the next crop. Detection reruns only when it loses the hand.</p></div>
+    <div><span class="n">04</span><h3>Steady</h3><p>A One-Euro filter smooths the palm centre. A jump guard drops points no real hand could reach.</p></div>
+    <div><span class="n">05</span><h3>Act</h3><p>A pose state machine maps gestures to Win32 SendInput: mouse, keys, media keys, launches.</p></div>
+  </div>
+  <div class="cols">
+    <div><h3>Built not to jump</h3><p>The cursor follows the centre of your four knuckles, not one finger, so curling a finger does not move it. When a click starts, the cursor rewinds a fraction of a second and holds, so the pinch does not drag it off the target.</p></div>
+    <div><h3>Made for a real desk</h3><p>Per-monitor DPI, any monitor layout, and a two-corner calibration for the area where your hand is comfortable. It lives in the tray and starts at sign-in if you want.</p></div>
+    <div><h3>Settings, not JSON</h3><p>Sliders, dropdowns and a file picker cover every option: shortcuts, apps, click sensitivity, scrolling. Power users can still edit the config file.</p></div>
+  </div>
+</div></section>
+
+<style>
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:0;max-width:760px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:18px 0;border-bottom:1px solid var(--line)}
+.steps li::before{content:counter(s,decimal-leading-zero);font:500 14px var(--mono);color:var(--accent);padding-top:3px}
+kbd{font:500 13px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px;background:var(--bg2);color:var(--white)}
+.dl{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+</style>
+<section id="install"><div class="wrap">
+  <div class="head"><h2>Install</h2><p>Windows 10 or 11, any webcam. Every successful build publishes a release.</p></div>
+  <ol class="steps">
+    <li><div>Download <strong>hollow-setup</strong> from Releases (installs for your user, no admin needed) or the portable <strong>hollow-windows-x64.zip</strong>.</div></li>
+    <li><div>Run <strong>hollow.exe</strong>. Keep the <code class="mono">models</code> folder next to it. It starts paused.</div></li>
+    <li><div>Press <kbd>F8</kbd> from any window to turn control on or off.</div></li>
+    <li><div>Press <kbd>F6</kbd> to calibrate, then <kbd>F10</kbd> for settings. <kbd>F9</kbd> or <kbd>Esc</kbd> quits and releases every button.</div></li>
+  </ol>
+  <div class="dl"><a class="btn primary" href="https://github.com/V1ron6/hollow/releases">Get the latest release</a><a class="btn" href="https://github.com/V1ron6/hollow#if-the-cursor-is-unstable">Cursor unstable? Read this</a></div>
+</div></section>
+
+<style>
+footer{border-top:1px solid var(--line);padding:32px 0 48px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+</style>
+<footer><div class="wrap"><span class="mono">Hollow is open source, made by Bytebandit.</span><span class="mono"><a href="https://github.com/V1ron6/hollow">github.com/V1ron6/hollow</a></span></div></footer>
+
+<script>
+(function(){
+  const stage=document.getElementById('stage'),ring=document.getElementById('ring'),out=document.getElementById('readout');
+  const targets=[...stage.querySelectorAll('.target')];
+  let tx=0,ty=0,x=0,y=0,has=false,down=false,hits=new Set();
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function place(e){const r=stage.getBoundingClientRect();tx=e.clientX-r.left;ty=e.clientY-r.top;if(!has){x=tx;y=ty;has=true}}
+  stage.addEventListener('pointermove',place);
+  stage.addEventListener('pointerenter',place);
+  stage.addEventListener('pointerdown',e=>{place(e);down=true;ring.classList.add('down');check()});
+  addEventListener('pointerup',()=>{down=false;ring.classList.remove('down')});
+  function check(){
+    targets.forEach((t,i)=>{const dx=t.offsetLeft-x,dy=t.offsetTop-y;if(Math.hypot(dx,dy)<40){t.classList.add('hit');hits.add(i)}});
+    out.textContent=hits.size+' / '+targets.length;
+  }
+  function frame(){
+    if(!has){requestAnimationFrame(frame);return}
+    const k=reduce?1:.22;x+=(tx-x)*k;y+=(ty-y)*k;
+    ring.style.transform='translate('+x+'px,'+y+'px)';
+    requestAnimationFrame(frame);
+  }
+  ring.style.transform='translate(-100px,-100px)';
+  frame();
+})();
+</script>
+</body>
+</html>

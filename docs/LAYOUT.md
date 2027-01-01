@@ -66,6 +66,7 @@ hollow/
 ├── third_party/
 │   └── nlohmann/                 json.hpp 3.11.3 + MIT license
 ├── CHANGELOG.md
+├── index.html                    Project site (root, so GitHub Pages can serve it)
 ├── CMakeLists.txt
 ├── PROGRESS.md
 └── README.md
